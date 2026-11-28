@@ -1,10 +1,7 @@
-```gitignore
 # JSON files
 *.json
 
 # Environment variables and secrets
-.env
-.env.*
 !.env.example
 
 # Firebase credentials
@@ -12,8 +9,9 @@ firebase_cred.json
 firebase-adminsdk.json
 backend/*firebase-adminsdk*.json
 backend/raahai-62cbf-firebase-adminsdk-fbsvc-5efb7a2f70.json
-.secrets/
 raahai-88fd2-firebase-adminsdk-fbsvc-a5ba58ad29.json
+raahai-f1bdd-firebase-adminsdk-fbsvc-46e77a2f71.json
+.secrets/
 
 # Python
 .venv/
@@ -29,11 +27,9 @@ node_modules/
 config.bat
 
 # IDE and editor
-.vscode/
 .idea/
 
 # OS files
 .DS_Store
 Thumbs.db
 desktop.ini
-```

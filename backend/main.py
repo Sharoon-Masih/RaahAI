@@ -12,6 +12,8 @@
 #   Dispatch Agent     → GET  /api/v1/firebase/volunteers
 # ============================================================
 
+import shared.clients
+import shared.http_session
 import shared.session
 import logging
 import sys
