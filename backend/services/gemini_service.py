@@ -93,8 +93,7 @@ _dead_models: set[str] = set()
 # Fast fallback model priority list (must exist in genai.list_models)
 _MODEL_CANDIDATES = [
     "gemini-3.1-flash-lite",
-    "gemini-2.5-flash-lite",
-    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
 ]
 
 # ── Rate-limiting: semaphore + minimum spacing ──────────────

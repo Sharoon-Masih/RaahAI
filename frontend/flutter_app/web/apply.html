@@ -675,7 +675,9 @@
 
   <script>
     // Constants & Global Variables
-    const BASE_URL = 'https://raah-ai-backend.onrender.com';
+    const BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+      ? 'http://127.0.0.1:8000'
+      : 'https://raah-ai-backend.onrender.com';
     let stageInterval = null;
 
     // Check NGO ID as soon as page loads

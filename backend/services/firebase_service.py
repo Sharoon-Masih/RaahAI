@@ -188,15 +188,19 @@ async def list_cases(limit: int = 100, status_filter: Optional[str] = None) -> l
     return await asyncio.to_thread(_list_cases_sync, limit, status_filter)
 
 
-def _list_cases_for_ngo_sync(ngo_id: str) -> list[dict]:
+def _list_cases_for_ngo_sync(ngo_id: Optional[str]) -> list[dict]:
     col = _col(settings.COLLECTION_CASES)
-    query = col.where(filter=FieldFilter("assigned_ngo_id", "==", ngo_id))
+    if ngo_id:
+        query = col.where(filter=FieldFilter("assigned_ngo_id", "==", ngo_id))
+    else:
+        query = col
     docs = query.stream()
     return [d.to_dict() for d in docs]
 
 
-async def list_cases_for_ngo(ngo_id: str) -> list[dict]:
-    """Fetch all cases assigned to a specific NGO for dashboard/application filtering."""
+async def list_cases_for_ngo(ngo_id: Optional[str] = None) -> list[dict]:
+    """Fetch all cases assigned to a specific NGO for dashboard/application filtering.
+    If ngo_id is None, returns all cases."""
     return await asyncio.to_thread(_list_cases_for_ngo_sync, ngo_id)
 
 

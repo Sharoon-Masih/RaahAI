@@ -79,8 +79,8 @@ from shared.schemas import DispatchStatus
 _AGENT_MODELS = {
     "IntakeAgent": "gemini-3.1-flash-lite",
     "ValidationAgent": "gemini-3.1-flash-lite",
-    "SeverityImpactAgent": "gemini-3.8-flash",
-    "ActionAgent": "gemini-3.8-flash",
+    "SeverityImpactAgent": "gemini-3.1-flash-lite",
+    "ActionAgent": "gemini-3.1-flash-lite",
     "DispatchAgent": "gemini-3.1-flash-lite",
 }
 
@@ -112,17 +112,17 @@ def _build_smoke_cases(run_id: str) -> list[tuple[str, str, str]]:
     min_phone = f"0300999{run_digits}"
 
     food_text = (
-        f"Mera naam Fatima hai. Hum Karachi mein rehte hain. 4 bachay hain, "
-        f"2 din se khana nahi mila. Phone: {food_phone}. Gulshan e Iqbal area."
+        f"Mera naam sheh hai. Hum Karachi mein rehte hain. 6 bachay hain, "
+        f"5 din se khana nahi mila. Phone: {food_phone}. Gulshan e Memar area."
     )
     return [
         ("1_roman_urdu_food", food_text, "flutter_app"),
         (
             "2_medical_emergency",
             (
-                f"Name: Mohammad Irfan. Location: Lahore, Johar Town. Phone: {med_phone}. "
+                f"Name: Mohammad maah. Location: Lahore, banori Town. Phone: {med_phone}. "
                 f"Crisis: Medical emergency. My father needs dialysis twice a week but we "
-                f"cannot afford it. Income: Rs 0. Family size: 5 including 2 children."
+                f"cannot afford it. Income: Rs 0. Family size:  including 2 children."
             ),
             "web_form",
         ),

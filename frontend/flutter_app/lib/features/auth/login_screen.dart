@@ -20,9 +20,15 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  // final _emailController = TextEditingController();
+  // final _passwordController = TextEditingController();
+final _emailController = TextEditingController(
+  text: 'abc@ngo.org',
+);
 
+final _passwordController = TextEditingController(
+  text: 'password123',
+);
   late final AnimationController _shakeController;
   bool _obscurePassword = true;
   bool _localLoading = false; // For showing the loader in sync state

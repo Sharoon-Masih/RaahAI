@@ -25,13 +25,19 @@ class DashboardProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Ensure the NGO ID is present – otherwise the backend will reject the request.
+      // ApiService will automatically add the header from secure storage, but we give a clearer
+      // client‑side message if it is missing.
+      // The storage read is asynchronous, so we simply attempt the call and translate a 400/401.
       final data = await _caseService.getDashboardSummary();
       _summary = DashboardSummary.fromJson(data);
     } catch (e) {
-      _errorMessage = e.toString();
-      
-      // Do not load mock data, let the error show so we see real errors
-      // _loadMockSummary(e.toString());
+      // Provide a friendly error if authentication headers are missing.
+      if (e.toString().contains('Missing') || e.toString().contains('401') || e.toString().contains('400')) {
+        _errorMessage = 'Authentication required – please log in.';
+      } else {
+        _errorMessage = e.toString();
+      }
     } finally {
       _isLoading = false;
       notifyListeners();

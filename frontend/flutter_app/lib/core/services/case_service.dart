@@ -88,11 +88,17 @@ class CaseService {
     return jsonDecode(response.body);
   }
 
-  // Submit spreadsheet and stream row-by-row progress
+  // Submit spreadsheet and stream row-by-row progress with size validation (max 5 MiB)
   Stream<Map<String, dynamic>> submitSpreadsheet({
     required List<int> fileBytes,
     required String filename,
   }) async* {
+    // Enforce file size limit
+    const int maxFileSizeBytes = 5 * 1024 * 1024; // 5 MiB
+    if (fileBytes.length > maxFileSizeBytes) {
+      throw Exception('File exceeds 5 MiB size limit.');
+    }
+
     final streamedResponse = await _apiService.sendMultipart(
       ApiConstants.submitSpreadsheet,
       fileBytes: fileBytes,
