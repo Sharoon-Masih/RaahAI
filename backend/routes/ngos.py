@@ -10,7 +10,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Header, status
 
 from backend.services import firebase_service
 from shared.schemas import NGOLoginRequest, NGORegisterRequest, NGOResponse
@@ -157,5 +157,63 @@ async def list_ngos_debug():
     except Exception as exc:
         logger.error(f"[Debug] Failed to list NGOs: {exc}")
         return {"error": str(exc)}
+
+# New endpoint: Update NGO profile
+@router.put("/profile", summary="Update NGO profile", response_model=NGOResponse)
+async def update_ngo_profile(
+    req: NGORegisterRequest,
+    assigned_ngo_id: str = Header(None, alias="assigned-ngo-id")
+) -> NGOResponse:
+    """Update mutable fields of an existing NGO.
+
+    Expected header `assigned-ngo-id` identifies the NGO making the request.
+    Only mutable fields (name, crisis_types, locations) are allowed.
+    """
+    if not assigned_ngo_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing 'assigned-ngo-id' header.",
+        )
+    # Verify NGO exists
+    existing = await firebase_service.get_ngo_by_id(assigned_ngo_id)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"NGO with id '{assigned_ngo_id}' not found.",
+        )
+
+    # Build update dict – only allowed fields
+    update_data: dict = {}
+    if req.name:
+        update_data["name"] = req.name.strip()
+    if req.crisis_types:
+        update_data["crisis_types"] = [c.strip() for c in req.crisis_types]
+    if req.locations:
+        update_data["locations"] = [l.strip() for l in req.locations]
+
+    if not update_data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No updatable fields provided.",
+        )
+
+    try:
+        await firebase_service.update_ngo(assigned_ngo_id, update_data)
+    except Exception as exc:
+        logger.error(f"[NGO Router] Profile update failed: {exc}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update NGO profile: {str(exc)}",
+        )
+
+    refreshed = await firebase_service.get_ngo_by_id(assigned_ngo_id)
+    return NGOResponse(
+        ngo_id=refreshed.get("ngo_id"),
+        name=refreshed.get("name"),
+        email=refreshed.get("email"),
+        crisis_types=refreshed.get("crisis_types", []),
+        locations=refreshed.get("locations", []),
+        created_at=refreshed.get("created_at"),
+    )
 
 

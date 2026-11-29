@@ -23,7 +23,7 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
     response_model=dict,
 )
 async def get_dashboard_summary(
-    assigned_ngo_id: str = Header(..., description="The ID of the assigned NGO"),
+    assigned_ngo_id: Optional[str] = Header(None, description="The ID of the assigned NGO"),
 ) -> dict:
     """
     Returns total assigned cases, active, dispatched, pending, critical, medium, 
@@ -31,7 +31,11 @@ async def get_dashboard_summary(
     average resolution time, today/weekly/monthly cases, and emergency trends.
     """
     try:
-        cases = await firebase_service.list_cases_for_ngo(assigned_ngo_id)
+        if assigned_ngo_id:
+            cases = await firebase_service.list_cases_for_ngo(assigned_ngo_id)
+        else:
+            # No NGO filter — return all cases (useful for super-admin or demo)
+            cases = await firebase_service.list_cases_for_ngo(None)
     except Exception as exc:
         logger.error(f"[Dashboard] Firebase read failed: {exc}")
         raise HTTPException(
@@ -69,8 +73,8 @@ async def get_dashboard_summary(
     recent_critical_cases = []
 
     for case in cases:
-        # Status aggregation
-        d_status = case.get("dispatch_status", "PENDING")
+        # Status aggregation — guard against None values from Firestore
+        d_status = case.get("dispatch_status") or "PENDING"
         if d_status in ("PENDING", "PROCESSING"):
             active_cases += 1
         if d_status == "DISPATCHED":
@@ -81,19 +85,19 @@ async def get_dashboard_summary(
         if d_status in ("FAILED", "INVALID"):
             rejected_cases += 1
             
-        # Severity aggregation
-        sev = case.get("severity_level", "").lower()
+        # Severity aggregation — severity_level may be None
+        sev = (case.get("severity_level") or "").lower()
         if sev in severity_breakdown:
             severity_breakdown[sev] += 1
             
         # Trends
         crisis = case.get("crisis_type")
         if crisis:
-            crisis = crisis.lower()
+            crisis = str(crisis).lower()
             emergency_trends[crisis] = emergency_trends.get(crisis, 0) + 1
             
         # Time Metrics and Daily Intake
-        traces = case.get("agent_trace", [])
+        traces = case.get("agent_trace") or []
         if traces:
             try:
                 # First trace timestamp is usually creation time
@@ -148,11 +152,11 @@ async def get_dashboard_summary(
                         pass
             
             recent_critical_cases.append({
-                "applicant": case.get("applicant_name", "Unknown"),
+                "applicant": case.get("applicant_name") or "Unknown",
                 "crisis": (case.get("crisis_type") or "Unknown").title(),
-                "score": case.get("severity_score", 0.0),
-                "status": d_status.title(),
-                "location": case.get("location_normalized", "Unknown"),
+                "score": case.get("severity_score") or 0.0,
+                "status": (d_status or "PENDING").title(),
+                "location": case.get("location_normalized") or "Unknown",
                 "_ts": first_ts
             })
 

@@ -126,7 +126,7 @@ async def run(case: CaseObject) -> CaseObject:
             system_prompt=SEVERITY_IMPACT_AGENT_SYSTEM_PROMPT,
             user_message=user_message,
             temperature=0.2,
-            model_name="gemini-3.8-flash",
+            model_name="gemini-3.1-flash-lite",
         )
 
     # ── Deterministic fallback (or when GEMINI_AGENTS excludes 'severity') ──
