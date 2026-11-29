@@ -32,13 +32,16 @@ async def run(case: CaseObject) -> CaseObject:
     Run Validation Agent on a CaseObject from Intake Agent.
     Returns the same CaseObject with validation fields populated.
     """
-    from backend.services.gemini_service import run_agent_prompt
+    from backend.services.gemini_service import is_gemini_enabled_for, run_agent_prompt
     from agents.validation.prompt import VALIDATION_AGENT_SYSTEM_PROMPT
 
     logger.info(f"[ValidationAgent] Processing case {case.case_id}...")
 
-    # ── Pass-through: already failed cases ───────────────────
-    if case.dispatch_status == DispatchStatus.FAILED or case.pipeline_stage == "INTAKE_FAILED":
+    # ── Pass-through: already failed or intake-error cases ──
+    if (
+        case.dispatch_status == DispatchStatus.FAILED
+        or case.pipeline_stage in ("INTAKE_FAILED", "intake_error")
+    ):
         case.append_trace(TraceObject(
             agent="ValidationAgent",
             timestamp=datetime.now(timezone.utc).isoformat(),
@@ -50,39 +53,59 @@ async def run(case: CaseObject) -> CaseObject:
         case.pipeline_stage = "validation_agent"
         return case
 
-    # ── Build user message with case data ───────────────────
-    user_message = (
-        f"Validate this welfare case application:\n\n"
-        f"applicant_name: {case.applicant_name}\n"
-        f"phone: {case.phone}\n"
-        f"location_normalized: {case.location_normalized}\n"
-        f"crisis_type: {case.crisis_type}\n"
-        f"family_size: {case.family_size}\n"
-        f"income_monthly: {case.income_monthly}\n"
-        f"has_children: {case.has_children}\n"
-        f"medical_emergency: {case.medical_emergency}\n"
-        f"language_detected: {case.language_detected}\n"
-        f"description_en: {case.description_en}\n"
-        f"description_original: {case.description_original}\n"
-        f"pipeline_stage: {case.pipeline_stage}\n"
-    )
-
-    # ── Call Gemini ──────────────────────────────────────────
-    result = await run_agent_prompt(
-        system_prompt=VALIDATION_AGENT_SYSTEM_PROMPT,
-        user_message=user_message,
-        temperature=0.1,
-        model_name="gemini-3.1-flash-lite",
-    )
-
-    # ── Default on Gemini failure: NEED_MORE_INFO (never block) ──
-    if result is None:
-        result = {
-            "validation_status": "NEED_MORE_INFO",
-            "validation_reasons": ["Validation service unavailable — defaulting to NEED_MORE_INFO."],
-            "fraud_signals": [],
-            "consistency_notes": [],
-        }
+    # ── Call Gemini or deterministic validator ───────────────
+    used_gemini = is_gemini_enabled_for("validation")
+    if used_gemini:
+        user_message = (
+            f"Validate this welfare case application:\n\n"
+            f"applicant_name: {case.applicant_name}\n"
+            f"phone: {case.phone}\n"
+            f"location_normalized: {case.location_normalized}\n"
+            f"crisis_type: {case.crisis_type}\n"
+            f"family_size: {case.family_size}\n"
+            f"income_monthly: {case.income_monthly}\n"
+            f"has_children: {case.has_children}\n"
+            f"medical_emergency: {case.medical_emergency}\n"
+            f"language_detected: {case.language_detected}\n"
+            f"description_en: {case.description_en}\n"
+            f"description_original: {case.description_original}\n"
+            f"pipeline_stage: {case.pipeline_stage}\n"
+        )
+        result = await run_agent_prompt(
+            system_prompt=VALIDATION_AGENT_SYSTEM_PROMPT,
+            user_message=user_message,
+            temperature=0.1,
+            model_name="gemini-3.1-flash-lite",
+        )
+        if result is None:
+            result = {
+                "validation_status": "NEED_MORE_INFO",
+                "validation_reasons": ["Validation service unavailable — defaulting to NEED_MORE_INFO."],
+                "fraud_signals": [],
+                "consistency_notes": [],
+            }
+    else:
+        missing = []
+        if not case.crisis_type:
+            missing.append("crisis_type")
+        if not case.location_normalized:
+            missing.append("location")
+        if not case.phone and not case.applicant_name:
+            missing.append("contact/name")
+        if missing or len((case.description_original or "").strip()) < 15:
+            result = {
+                "validation_status": "NEED_MORE_INFO",
+                "validation_reasons": [f"Deterministic check: incomplete fields ({', '.join(missing) or 'too short'})."],
+                "fraud_signals": [],
+                "consistency_notes": ["Deterministic validation routed incomplete case for review."],
+            }
+        else:
+            result = {
+                "validation_status": "VALID",
+                "validation_reasons": ["Deterministic check passed: crisis_type, location, and contact/description present."],
+                "fraud_signals": [],
+                "consistency_notes": ["Deterministic validation (GEMINI_AGENTS)."],
+            }
 
     # ── Apply results to CaseObject ──────────────────────────
     status_str = result.get("validation_status", "NEED_MORE_INFO")
@@ -110,7 +133,7 @@ async def run(case: CaseObject) -> CaseObject:
         timestamp=datetime.now(timezone.utc).isoformat(),
         action=f"Case validated: {case.validation_status}",
         reasoning=reasoning,
-        tool_calls=["gemini_api"],
+        tool_calls=["gemini_api"] if used_gemini else ["deterministic_validator"],
         output_summary=(
             f"Status: {case.validation_status}. "
             f"Case proceeds: {case.validation_status != ValidationStatus.INVALID}."

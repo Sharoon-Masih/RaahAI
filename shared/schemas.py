@@ -146,6 +146,8 @@ class CaseObject(BaseModel):
     pipeline_stage: str = "raw"
     submission_source: Optional[str] = None
     agent_trace: List[TraceObject] = Field(default_factory=list)
+    stage_errors: List[str] = Field(default_factory=list, description="Errors or warnings accumulated across pipeline stages")
+    dedup_hash: Optional[str] = Field(default=None, description="SHA256 deduplication hash")
 
     def append_trace(self, trace: TraceObject) -> None:
         """Convenience method to append a trace entry."""

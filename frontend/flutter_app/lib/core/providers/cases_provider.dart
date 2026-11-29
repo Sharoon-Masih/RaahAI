@@ -175,6 +175,15 @@ class CasesProvider extends ChangeNotifier {
     }
   }
 
+  // Poll case processing status
+  Future<Map<String, dynamic>?> pollCaseStatus(String caseId) async {
+    try {
+      return await _caseService.pollCaseStatus(caseId);
+    } catch (_) {
+      return null;
+    }
+  }
+
   // Submit manual raw case
   Future<CaseObject?> submitRawCase(String rawInput) async {
     _isActionLoading = true;

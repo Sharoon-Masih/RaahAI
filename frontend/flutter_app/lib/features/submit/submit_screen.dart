@@ -111,50 +111,110 @@ class _SubmitScreenState extends State<SubmitScreen> with SingleTickerProviderSt
     // Fire off the concurrent backend request
     try {
       final casesProvider = Provider.of<CasesProvider>(context, listen: false);
-      final result = await casesProvider.submitRawCase(rawText).timeout(
-        const Duration(seconds: 45),
+      final initialResult = await casesProvider.submitRawCase(rawText).timeout(
+        const Duration(seconds: 15),
         onTimeout: () {
           _pipelineTimer?.cancel();
           if (mounted) {
             setState(() {
               _rawFlowTimeout = true;
-              _rawFlowError = "Pipeline is taking longer than expected. Your case has been saved. Check Applications tab.";
+              _rawFlowError = "Received, still processing. Check Applications.";
             });
           }
           throw TimeoutException('Triage timed out');
         },
       );
 
-      _pipelineTimer?.cancel();
-
       if (!mounted) return;
 
-      if (result == null) {
+      if (initialResult == null) {
+        _pipelineTimer?.cancel();
         setState(() {
           _rawFlowError = casesProvider.errorMessage ?? "System error. Please try again in a few seconds.";
         });
         return;
       }
 
-      // Check validation and dispatch conditions
-      if (result.validationStatus == 'INVALID') {
-        final reason = result.validationReasons.isNotEmpty ? result.validationReasons[0] : 'Unknown';
+      CaseObject finalResult = initialResult;
+
+      // If backend returned 'processing', poll every 2s up to 60s
+      if (initialResult.dispatchStatus.toUpperCase() == 'PROCESSING') {
+        final startTime = DateTime.now();
+        bool isDone = false;
+
+        while (!isDone && DateTime.now().difference(startTime).inSeconds < 60) {
+          await Future.delayed(const Duration(seconds: 2));
+          if (!mounted) {
+            _pipelineTimer?.cancel();
+            return;
+          }
+
+          final statusData = await casesProvider.pollCaseStatus(initialResult.caseId);
+          if (statusData != null) {
+            final stage = (statusData['pipeline_stage'] ?? '').toString().toLowerCase();
+            final dStatus = (statusData['dispatch_status'] ?? '').toString().toUpperCase();
+            final mappedStatus = (statusData['status'] ?? '').toString().toLowerCase();
+
+            // Advance UI pipeline stage dynamically based on real backend progress
+            setState(() {
+              if (stage.contains('validation')) {
+                _currentSimulationStep = 2;
+              } else if (stage.contains('severity')) {
+                _currentSimulationStep = 3;
+              } else if (stage.contains('action')) {
+                _currentSimulationStep = 4;
+              } else if (stage.contains('dispatch') || dStatus == 'DISPATCHED' || dStatus == 'PENDING_MANUAL' || dStatus == 'FAILED') {
+                _currentSimulationStep = 5;
+              }
+            });
+
+            // Terminal state reached
+            if (dStatus == 'DISPATCHED' ||
+                dStatus == 'PENDING_MANUAL' ||
+                dStatus == 'FAILED' ||
+                mappedStatus == 'dispatched' ||
+                mappedStatus == 'received_for_review' ||
+                mappedStatus == 'storage_error') {
+              isDone = true;
+              if (statusData['case'] != null && statusData['case'] is Map) {
+                finalResult = CaseObject.fromJson(Map<String, dynamic>.from(statusData['case']));
+              }
+            }
+          }
+        }
+
+        // If polling reached 60s limit without completing
+        if (!isDone) {
+          _pipelineTimer?.cancel();
+          setState(() {
+            _rawFlowTimeout = true;
+            _rawFlowError = "Received, still processing. Check Applications.";
+          });
+          return;
+        }
+      }
+
+      _pipelineTimer?.cancel();
+      if (!mounted) return;
+
+      // Check validation and dispatch conditions using status field
+      if (finalResult.validationStatus == 'INVALID') {
+        final reason = finalResult.validationReasons.isNotEmpty ? finalResult.validationReasons[0] : 'Unknown';
         setState(() {
           _rawFlowError = "This submission was flagged as invalid. Reason: $reason";
         });
-      } else if (result.validationStatus == 'NEED_MORE_INFO') {
+      } else if (finalResult.dispatchStatus == 'PENDING_MANUAL' || finalResult.validationStatus == 'NEED_MORE_INFO') {
         setState(() {
-          _rawFlowWarning = "Submitted but more info may be needed. Case will be reviewed.";
-          _simulationResult = result;
+          _rawFlowWarning = "Application received and queued for review. Ticket: ${finalResult.ticketId ?? 'TKT-PENDING'}";
+          _simulationResult = finalResult;
         });
-      } else if (result.dispatchStatus == 'FAILED') {
+      } else if (finalResult.dispatchStatus == 'FAILED') {
         setState(() {
-          _rawFlowWarning = "Application received but needs manual review. Ticket: ${result.ticketId}";
-          _simulationResult = result;
+          _rawFlowError = "Application received but failed processing. Please check Applications.";
         });
       } else {
         setState(() {
-          _simulationResult = result;
+          _simulationResult = finalResult;
         });
       }
 
@@ -162,7 +222,7 @@ class _SubmitScreenState extends State<SubmitScreen> with SingleTickerProviderSt
       _pipelineTimer?.cancel();
       if (!mounted) return;
       if (e is TimeoutException) return;
-      
+
       setState(() {
         _rawFlowError = "System error. Please try again in a few seconds.";
       });
@@ -391,13 +451,13 @@ class _SubmitScreenState extends State<SubmitScreen> with SingleTickerProviderSt
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                _rawFlowTimeout ? Icons.timer_outlined : Icons.error_outline_outlined,
-                color: AppColors.critical,
+                _rawFlowTimeout ? Icons.schedule_outlined : Icons.error_outline_outlined,
+                color: _rawFlowTimeout ? AppColors.warning : AppColors.critical,
                 size: 64,
               ),
               const SizedBox(height: 12),
               Text(
-                _rawFlowTimeout ? 'Triage Request Timeout' : 'Pipeline Request Failed',
+                _rawFlowTimeout ? 'Processing in Background' : 'Pipeline Request Failed',
                 style: AppTextStyles.heading2(color: AppColors.textPrimary),
               ),
               const SizedBox(height: 16),

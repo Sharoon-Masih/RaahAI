@@ -149,7 +149,7 @@ async def get_dashboard_summary(
             
             recent_critical_cases.append({
                 "applicant": case.get("applicant_name", "Unknown"),
-                "crisis": case.get("crisis_type", "Unknown").title(),
+                "crisis": (case.get("crisis_type") or "Unknown").title(),
                 "score": case.get("severity_score", 0.0),
                 "status": d_status.title(),
                 "location": case.get("location_normalized", "Unknown"),
@@ -169,10 +169,11 @@ async def get_dashboard_summary(
     # Fetch volunteers for metrics
     volunteer_availability_list = []
     try:
-        volunteers = await firebase_service.get_available_volunteers()
-        v_available = len(volunteers)
-        v_total = v_available + 38 # placeholder
-        for v in volunteers[:5]:
+        all_volunteers = await firebase_service.get_all_volunteers()
+        v_total = len(all_volunteers)
+        available_volunteers = [v for v in all_volunteers if v.get("is_available", True)]
+        v_available = len(available_volunteers)
+        for v in available_volunteers[:5]:
             volunteer_availability_list.append({
                 "name": v.get("name", "Unknown"),
                 "location": v.get("location", "Unknown"),

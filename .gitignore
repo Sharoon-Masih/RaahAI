@@ -36,3 +36,6 @@ config.bat
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Smoke test reports
+reports/

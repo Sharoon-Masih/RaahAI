@@ -18,7 +18,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
-from shared.schemas import CaseObject, DispatchStatus, TraceObject
+from shared.schemas import CaseObject, CrisisType, DispatchStatus, TraceObject
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,12 @@ async def run(raw_input: str, submission_source: str = "web_form") -> CaseObject
     Returns:
         A fully structured CaseObject ready for the Validation Agent.
     """
-    from backend.services.gemini_service import run_intake_agent
+    from backend.services.gemini_service import (
+        is_gemini_enabled_for,
+        run_intake_agent,
+        _mock_agent_response,
+    )
+    from agents.intake.prompt import INTAKE_AGENT_SYSTEM_PROMPT
 
     logger.info(f"[IntakeAgent] Processing input ({len(raw_input)} chars)...")
 
@@ -46,8 +51,19 @@ async def run(raw_input: str, submission_source: str = "web_form") -> CaseObject
             submission_source=submission_source,
         )
 
-    # ── Call Gemini ──────────────────────────────────────────
-    result = await run_intake_agent(raw_input)
+    # ── Call Gemini or deterministic parser ──────────────────
+    if is_gemini_enabled_for("intake"):
+        result = await run_intake_agent(raw_input)
+    else:
+        result = _mock_agent_response(INTAKE_AGENT_SYSTEM_PROMPT, raw_input)
+        result["agent_trace"] = [{
+            "agent": "IntakeAgent",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "action": "DETERMINISTIC_INTAKE_PARSED",
+            "reasoning": "GEMINI_AGENTS excludes 'intake' — parsed with deterministic rule extractor.",
+            "tool_calls": ["deterministic_parser"],
+            "output_summary": f"crisis={result.get('crisis_type')}, city={result.get('location_normalized')}",
+        }]
 
     # ── Guard: Total Gemini failure ──────────────────────────
     if result is None:
@@ -62,6 +78,9 @@ async def run(raw_input: str, submission_source: str = "web_form") -> CaseObject
 
     # ── Validate against Pydantic schema ────────────────────
     try:
+        # Strip any extra fields that CaseObject does not know about
+        # (e.g., crisis_type_raw stored in trace — not in schema)
+        result.pop("crisis_type_raw", None)
         case = CaseObject(**result)
     except Exception as exc:
         logger.error(f"[IntakeAgent] CaseObject validation failed: {exc}")
@@ -93,6 +112,35 @@ def _enforce_intake_contract(data: dict, raw_input: str, submission_source: str)
     # dispatch_status: only PENDING or FAILED allowed at intake
     if data.get("dispatch_status") not in ("PENDING", "FAILED"):
         data["dispatch_status"] = "PENDING"
+
+    # Normalize crisis_type to CrisisType enum values.
+    # NEVER default unknown values to "food".
+    # Keep the original raw value in crisis_type_raw; set PENDING_MANUAL so a human reviews it.
+    valid_crisis_types = {c.value for c in CrisisType}
+    raw_crisis = str(data.get("crisis_type") or "").strip().lower()
+    if raw_crisis in valid_crisis_types:
+        data["crisis_type"] = raw_crisis
+        # Clear any stale crisis_type_raw
+        data.setdefault("crisis_type_raw", None)
+    else:
+        # Keep the unrecognized value verbatim; mark for manual review
+        data["crisis_type_raw"] = raw_crisis if raw_crisis else None
+        data["crisis_type"] = None  # Unset: cannot safely default
+        data["dispatch_status"] = DispatchStatus.PENDING_MANUAL.value
+        if not isinstance(data.get("agent_trace"), list):
+            data["agent_trace"] = []
+        data["agent_trace"].append({
+            "agent": "IntakeAgent",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "action": "CRISIS_UNKNOWN",
+            "reasoning": (
+                f"Unrecognized crisis_type '{raw_crisis}'. "
+                f"Original value preserved in crisis_type_raw. "
+                f"Case routed to PENDING_MANUAL for human classification."
+            ),
+            "tool_calls": [],
+            "output_summary": f"crisis_type_raw='{raw_crisis}', crisis_type=None, dispatch_status=PENDING_MANUAL.",
+        })
 
     # Preserve original input exactly (never let Gemini modify it)
     if raw_input:
@@ -144,7 +192,7 @@ def _build_failed_case(
 ) -> CaseObject:
     """
     Golden Rule: NEVER drop a case.
-    Returns a FAILED CaseObject for any broken / empty input.
+    Returns a PENDING_MANUAL (or FAILED if empty) CaseObject for any broken input.
     """
     logger.warning(f"[IntakeAgent] INTAKE_FAILED: {reason}")
 
@@ -154,13 +202,16 @@ def _build_failed_case(
         action="INTAKE_FAILED",
         reasoning=reason,
         tool_calls=[],
-        output_summary="INTAKE_FAILED — unreadable or empty input.",
+        output_summary="INTAKE_FAILED — input preserved for human review.",
     )
+
+    # Empty input fails; broken input with content is routed for manual review
+    status = DispatchStatus.FAILED if not (raw_input and raw_input.strip()) else DispatchStatus.PENDING_MANUAL
 
     return CaseObject(
         case_id=str(uuid.uuid4()),
         description_original=raw_input,
-        dispatch_status=DispatchStatus.FAILED,
+        dispatch_status=status,
         pipeline_stage="INTAKE_FAILED",
         submission_source=submission_source,
         agent_trace=[trace],

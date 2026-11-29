@@ -79,15 +79,16 @@ def _level_from_score(score: float) -> SeverityLevel:
 
 async def run(case: CaseObject) -> CaseObject:
     """Run Severity & Impact Agent on a validated CaseObject."""
-    from backend.services.gemini_service import run_agent_prompt
+    from backend.services.gemini_service import is_gemini_enabled_for, run_agent_prompt
     from agents.severity_impact.prompt import SEVERITY_IMPACT_AGENT_SYSTEM_PROMPT
 
     logger.info(f"[SeverityImpactAgent] Processing case {case.case_id}...")
 
-    # ── Pass-through: INVALID or FAILED cases ───────────────
+    # ── Pass-through: INVALID, FAILED, or intake-error cases ──
     if (
         case.dispatch_status == DispatchStatus.FAILED
         or case.validation_status == ValidationStatus.INVALID
+        or case.pipeline_stage in ("INTAKE_FAILED", "intake_error")
     ):
         case.severity_score = 0.0
         case.severity_level = SeverityLevel.LOW
@@ -118,14 +119,17 @@ async def run(case: CaseObject) -> CaseObject:
         f"Validation Status: {case.validation_status}\n"
     )
 
-    result = await run_agent_prompt(
-        system_prompt=SEVERITY_IMPACT_AGENT_SYSTEM_PROMPT,
-        user_message=user_message,
-        temperature=0.2,
-        model_name="gemini-2.5-flash",
-    )
+    used_gemini = is_gemini_enabled_for("severity")
+    result = None
+    if used_gemini:
+        result = await run_agent_prompt(
+            system_prompt=SEVERITY_IMPACT_AGENT_SYSTEM_PROMPT,
+            user_message=user_message,
+            temperature=0.2,
+            model_name="gemini-3.8-flash",
+        )
 
-    # ── Deterministic fallback if Gemini completely fails ────
+    # ── Deterministic fallback (or when GEMINI_AGENTS excludes 'severity') ──
     if result is None:
         score, additions, ts = _deterministic_score_and_impact(case)
         result = {
@@ -136,7 +140,11 @@ async def run(case: CaseObject) -> CaseObject:
                 "additions": additions,
                 "final_score": score,
             },
-            "key_insight": "Deterministic scoring used — Gemini unavailable.",
+            "key_insight": (
+                "Deterministic scoring used (GEMINI_AGENTS)."
+                if not used_gemini
+                else "Deterministic scoring used — Gemini unavailable."
+            ),
             "compound_crisis_detected": case.medical_emergency and case.income_monthly == 0,
             "time_sensitivity": ts.value,
             "delay_consequence": "If not addressed promptly, this case may escalate.",
@@ -144,8 +152,11 @@ async def run(case: CaseObject) -> CaseObject:
         }
 
     # ── Apply results ─────────────────────────────────────────
-    raw_score = float(result.get("severity_score", 5.0))
-    case.severity_score = min(10.0, max(1.0, raw_score))
+    try:
+        raw_score = float(result.get("severity_score", 5.0))
+    except (ValueError, TypeError):
+        raw_score = 5.0
+    case.severity_score = min(10.0, max(0.0, raw_score))
     try:
         case.severity_level = SeverityLevel(result.get("severity_level", "MEDIUM"))
     except ValueError:
@@ -169,7 +180,7 @@ async def run(case: CaseObject) -> CaseObject:
         timestamp=datetime.now(timezone.utc).isoformat(),
         action=f"Severity: {case.severity_score}/10 ({case.severity_level}) | TS: {case.time_sensitivity}",
         reasoning=f"{case.key_insight}. Consequence: {case.delay_consequence}",
-        tool_calls=["gemini_api"],
+        tool_calls=["gemini_api"] if used_gemini else ["deterministic_scorer"],
         output_summary=(
             f"Score: {case.severity_score}. Level: {case.severity_level}. "
             f"TS: {case.time_sensitivity}."

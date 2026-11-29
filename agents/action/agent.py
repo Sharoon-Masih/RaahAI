@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 async def run(case: CaseObject) -> CaseObject:
     """Run Action Agent on a CaseObject."""
-    from backend.services.gemini_service import run_agent_prompt
+    from backend.services.gemini_service import is_gemini_enabled_for, run_agent_prompt
     from agents.action.prompt import ACTION_AGENT_SYSTEM_PROMPT
 
     logger.info(f"[ActionAgent] Processing case {case.case_id}...")
@@ -28,6 +28,7 @@ async def run(case: CaseObject) -> CaseObject:
     if (
         case.dispatch_status == DispatchStatus.FAILED
         or case.validation_status == ValidationStatus.INVALID
+        or case.pipeline_stage in ("INTAKE_FAILED", "intake_error")
     ):
         case.pipeline_stage = "action_agent"
         case.append_trace(TraceObject(
@@ -50,18 +51,25 @@ async def run(case: CaseObject) -> CaseObject:
         f"Description: {case.description_en}\n"
     )
 
-    result = await run_agent_prompt(
-        system_prompt=ACTION_AGENT_SYSTEM_PROMPT,
-        user_message=user_message,
-        temperature=0.3,
-        model_name="gemini-2.5-flash",
-    )
+    used_gemini = is_gemini_enabled_for("action")
+    result = None
+    if used_gemini:
+        result = await run_agent_prompt(
+            system_prompt=ACTION_AGENT_SYSTEM_PROMPT,
+            user_message=user_message,
+            temperature=0.3,
+            model_name="gemini-3.8-flash",
+        )
 
     if result is None:
+        crisis_label = str(case.crisis_type or "emergency").replace("_", " ")
         result = {
-            "action_plan": "1. Contact family to assess immediate needs.\n2. Dispatch closest volunteer.",
-            "resource_request": "Standard emergency kit based on crisis type.",
-            "volunteer_profile_request": "Any available volunteer in the area."
+            "action_plan": (
+                f"1. Contact family ({case.phone or 'no phone'}) to confirm {crisis_label} needs.\n"
+                f"2. Dispatch nearest volunteer in {case.location_normalized or 'area'}."
+            ),
+            "resource_request": f"Standard {crisis_label} relief package for family of {case.family_size}.",
+            "volunteer_profile_request": f"Available field volunteer in {case.location_normalized or 'applicant area'}.",
         }
 
     case.action_plan = result.get("action_plan")
@@ -74,7 +82,7 @@ async def run(case: CaseObject) -> CaseObject:
         timestamp=datetime.now(timezone.utc).isoformat(),
         action="Generated Action Plan",
         reasoning="Based on severity and crisis type.",
-        tool_calls=["gemini_api"],
+        tool_calls=["gemini_api"] if used_gemini else ["deterministic_planner"],
         output_summary="Action plan and resource request generated.",
     ))
 

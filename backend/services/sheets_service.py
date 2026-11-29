@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 _sheets_client = None
 
 # Tab list configuration
-TABS = ["high_priority", "low_priority", "rejected"]
+TABS = ["high_priority", "low_priority", "needs_review", "rejected"]
 
 # 22-column schema headers
 HEADERS = [
@@ -68,6 +69,34 @@ def _resolve_service_account() -> Optional[str]:
     return None
 
 
+def _find_case_in_sheet_sync(case_id: str, tab: str) -> bool:
+    """Read back a Google Sheets tab Column A and return True if case_id is present."""
+    spreadsheet_id = settings.GOOGLE_SHEETS_ID
+    if not spreadsheet_id:
+        return False
+    client = get_sheets_client()
+    res = client.spreadsheets().values().get(
+        spreadsheetId=spreadsheet_id,
+        range=f"'{tab}'!A:A",
+    ).execute()
+    rows = res.get("values", [])
+    for idx, row in enumerate(rows):
+        if idx == 0:
+            continue
+        if row and row[0] == case_id:
+            return True
+    return False
+
+
+async def find_case_in_sheet(case_id: str, tab: str) -> bool:
+    """Async wrapper to verify whether case_id exists in the given Sheets tab."""
+    try:
+        return await asyncio.to_thread(_find_case_in_sheet_sync, case_id, tab)
+    except Exception as exc:
+        logger.warning(f"[SheetsService] Readback check failed for {case_id} in '{tab}': {exc}")
+        return False
+
+
 def get_sheets_client() -> googleapiclient.discovery.Resource:
     """Initialize and return Google Sheets API client (singleton)."""
     global _sheets_client
@@ -99,7 +128,7 @@ def get_sheets_client() -> googleapiclient.discovery.Resource:
         raise
 
 
-async def update_or_append_case(
+def _update_or_append_case_sync(
     target_sheet: str,  # "high_priority" | "low_priority" | "rejected"
     case_id: str,
     applicant_name: Optional[str],
@@ -124,11 +153,6 @@ async def update_or_append_case(
     assigned_ngo_id: Optional[str] = None,
     timestamp: Optional[str] = None,
 ) -> None:
-    """
-    Classify and route case details to its respected tab (high_priority, low_priority, or rejected).
-    Ensures all sheets exist, writes headers if empty, performs cross-sheet deletion of existing
-    rows with the same Case ID, and upserts the row into the target tab.
-    """
     if not settings.GOOGLE_SHEETS_ID:
         logger.warning("[SheetsService] GOOGLE_SHEETS_ID environment variable is empty. Skipping write.")
         return
@@ -350,3 +374,57 @@ async def update_or_append_case(
         except Exception as exc:
             logger.error(f"[SheetsService] Failed to append row in '{target_sheet}': {exc}")
             raise
+
+
+async def update_or_append_case(
+    target_sheet: str,
+    case_id: str,
+    applicant_name: Optional[str],
+    phone: Optional[str],
+    location: Optional[str],
+    crisis_type: Optional[str],
+    family_size: int,
+    income_monthly: int,
+    description_original: str,
+    description_en: str,
+    validation_status: Optional[str],
+    validation_reasons: list[str] | str,
+    fraud_signals: list[str] | str,
+    severity_score: Optional[float],
+    severity_level: Optional[str],
+    time_sensitivity: Optional[str],
+    key_insight: Optional[str],
+    delay_consequence: Optional[str],
+    action_plan: Optional[str],
+    resource_request: Optional[str],
+    ticket_id: Optional[str],
+    assigned_ngo_id: Optional[str] = None,
+    timestamp: Optional[str] = None,
+) -> None:
+    """Async wrapper that executes synchronous Google Sheets updates in a worker thread."""
+    await asyncio.to_thread(
+        _update_or_append_case_sync,
+        target_sheet=target_sheet,
+        case_id=case_id,
+        applicant_name=applicant_name,
+        phone=phone,
+        location=location,
+        crisis_type=crisis_type,
+        family_size=family_size,
+        income_monthly=income_monthly,
+        description_original=description_original,
+        description_en=description_en,
+        validation_status=validation_status,
+        validation_reasons=validation_reasons,
+        fraud_signals=fraud_signals,
+        severity_score=severity_score,
+        severity_level=severity_level,
+        time_sensitivity=time_sensitivity,
+        key_insight=key_insight,
+        delay_consequence=delay_consequence,
+        action_plan=action_plan,
+        resource_request=resource_request,
+        ticket_id=ticket_id,
+        assigned_ngo_id=assigned_ngo_id,
+        timestamp=timestamp,
+    )

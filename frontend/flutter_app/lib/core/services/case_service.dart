@@ -58,10 +58,19 @@ class CaseService {
   // Get single case details
   Future<CaseObject> getCaseDetails(String caseId) async {
     final response = await _apiService.get(
-      '${ApiConstants.firebaseCaseDetail}$caseId',
+      '${ApiConstants.casesDetail}$caseId',
     );
     final data = jsonDecode(response.body);
-    return CaseObject.fromJson(data);
+    final caseDict = data.containsKey('case') && data['case'] is Map ? data['case'] : data;
+    return CaseObject.fromJson(Map<String, dynamic>.from(caseDict));
+  }
+
+  // Poll single case status (returns raw status dict for stage tracking)
+  Future<Map<String, dynamic>> pollCaseStatus(String caseId) async {
+    final response = await _apiService.get(
+      '${ApiConstants.casesDetail}$caseId',
+    );
+    return jsonDecode(response.body);
   }
 
   // Submit manual case (raw text)

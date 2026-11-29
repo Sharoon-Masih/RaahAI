@@ -15,6 +15,7 @@ class ApiConstants {
   static const String dashboardSummary = '/dashboard/summary';
   static const String firebaseCases = '/firebase/cases';
   static const String firebaseCaseDetail = '/firebase/cases/'; // Needs caseId appended
+  static const String casesDetail = '/cases/'; // Fast dedicated endpoint: Needs caseId appended
   static const String firebaseVolunteers = '/firebase/volunteers';
   static const String firebaseUpdateStatus = '/firebase/update-case-status';
   static const String firebaseLogTrace = '/firebase/log-trace';
