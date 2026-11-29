@@ -1,6 +1,7 @@
 // lib/features/profile/profile_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_text_styles.dart';
@@ -16,6 +17,11 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoggingOut = false;
+
+  String _getPublicApplyUrl(String ngoId) {
+    if (ngoId.isEmpty) ngoId = 'default_ngo';
+    return 'http://127.0.0.1:5500/frontend/flutter_app/web/apply.html?ngo_id=$ngoId';
+  }
 
   void _handleLogout() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -131,6 +137,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           email,
                           style: AppTextStyles.bodyMedium(color: AppColors.textMuted),
                           textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        // Public Application Link Generator Card
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.link_rounded, size: 18, color: AppColors.primaryAccent),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Public Help Intake Link',
+                                    style: AppTextStyles.labelMedium(color: AppColors.textPrimary),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Aapki NGO ka public darkhwast link. Is link par log direct Urdu/Roman Urdu mein darkhwast de saktay hain:',
+                                style: AppTextStyles.bodySmall(color: AppColors.textMuted),
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
+                                ),
+                                child: SelectableText(
+                                  _getPublicApplyUrl(ngo?.ngoId ?? ''),
+                                  style: const TextStyle(
+                                    color: AppColors.secondary,
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  onPressed: () {
+                                    final url = _getPublicApplyUrl(ngo?.ngoId ?? '');
+                                    Clipboard.setData(ClipboardData(text: url));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Public apply link copied to clipboard!'),
+                                        backgroundColor: AppColors.primaryAccent,
+                                        duration: Duration(seconds: 2),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.copy_rounded, size: 16),
+                                  label: const Text('Copy Public Link (Darkhwast Form)'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primaryAccent,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 10),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

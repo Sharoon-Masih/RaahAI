@@ -141,11 +141,15 @@ class CasesProvider extends ChangeNotifier {
     }
   }
 
+  bool _isFetchingNext = false; // Guard to prevent overlapping pagination requests
+
   // Load next page
   Future<void> fetchNextPage() async {
-    if (_hasNext && !_isLoading) {
+    if (_hasNext && !_isLoading && !_isFetchingNext) {
+      _isFetchingNext = true;
       _currentPage++;
       await fetchCases();
+      _isFetchingNext = false;
     }
   }
 

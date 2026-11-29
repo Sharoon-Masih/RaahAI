@@ -12,6 +12,9 @@
 #   Dispatch Agent     → GET  /api/v1/firebase/volunteers
 # ============================================================
 
+import shared.net
+import shared.clients
+import shared.http_session
 import shared.session
 import logging
 import sys
@@ -111,15 +114,11 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"] if not settings.is_production else [
-        "https://raah-ai.web.app",
-        "https://raah-ai.firebaseapp.com",
-        "http://localhost:3000",
-        "http://localhost:8080",
-    ],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["*"],
 )
 
 
