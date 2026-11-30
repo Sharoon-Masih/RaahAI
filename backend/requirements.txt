@@ -1,32 +1,44 @@
 # ============================================================
 # backend/requirements.txt
-# RaahAI FastAPI MCP Server — Production Dependencies
+# RaahAI FastAPI Backend — Dual RDBMS (PostgreSQL + MySQL)
 # ============================================================
 
-# Web Framework
+# Web Framework & Server
 fastapi>=0.115.5
 uvicorn[standard]>=0.32.1
+python-multipart>=0.0.12
 
-# Data validation (must match shared/schemas.py)
+# Configuration & Validation
 pydantic>=2.10.3
+pydantic-settings>=2.6.0
+python-dotenv>=1.0.1
 
-# Firebase Admin SDK (Firestore + Auth)
-firebase-admin==6.6.0
+# Relational Database (PostgreSQL + MySQL + SQLite for tests)
+sqlalchemy[asyncio]>=2.0.36
+greenlet>=3.1.0
+alembic>=1.14.0
+asyncpg>=0.30.0
+aiomysql>=0.2.0
+pymysql>=1.1.1
+aiosqlite>=0.20.0
+cryptography>=43.0.0
 
-# Google Generative AI (Gemini API for agent calls)
-google-generativeai==0.8.3
+# Authentication (JWT)
+PyJWT>=2.9.0
 
-# HTTP client (for inter-service calls)
-httpx==0.28.1
+# Push Notifications (FCM ONLY — Firestore is NOT used)
+firebase-admin>=6.6.0
 
-# Environment variable management
-python-dotenv==1.0.1
+# AI / LLM (Gemini)
+google-generativeai>=0.8.3
 
-# Logging
-structlog==24.4.0
+# Logging & HTTP
+structlog>=24.4.0
+httpx>=0.28.1
 
-# CORS & security
-python-multipart==0.0.12
+# Excel/CSV processing (optional bulk upload if needed)
+openpyxl>=3.1.5
 
-# Excel processing
-openpyxl==3.1.5
+# Testing
+pytest>=8.3.0
+pytest-asyncio>=0.24.0
