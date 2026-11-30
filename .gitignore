@@ -19,6 +19,7 @@ raahai-f1bdd-firebase-adminsdk-fbsvc-46e77a2f71.json
 .venv/
 __pycache__/
 *.py[cod]
+*.db
 .pytest_cache/
 .mypy_cache/
 
