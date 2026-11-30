@@ -1,39 +1,38 @@
 # backend/main.py
 # ============================================================
-# RaahAI FastAPI MCP Server — Application Entry Point
-#
-# Architecture:
-#   Antigravity Agents → POST /api/v1/ingest-case
-#                      → POST /api/v1/firebase/update-case-status
-#                      → POST /api/v1/firebase/log-trace
-#                      → POST /api/v1/firebase/log-dispatch
-#   Flutter Dashboard  → GET  /api/v1/firebase/cases
-#                      → GET  /api/v1/firebase/stats
-#   Dispatch Agent     → GET  /api/v1/firebase/volunteers
+# RaahAI FastAPI Backend — Modular RDBMS Application Entrypoint
+# Supports PostgreSQL & MySQL (SQLAlchemy 2.0 Async + Alembic)
+# Background AIWorker executes the 5-agent sequential pipeline.
 # ============================================================
 
-import shared.session
+from __future__ import annotations
+
+import utils.net
+import utils.clients
+import utils.http_session
+import utils.transport
+import utils.session
 import logging
 import sys
 from contextlib import asynccontextmanager
 
-# pyrefly: ignore [missing-import]
 import structlog
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
-from backend.config import settings
-from backend.routes import firebase as firebase_router
-from backend.routes import ingestion as ingestion_router
-from backend.routes import pipeline as pipeline_router
-from backend.routes import ngos as ngos_router
-from backend.services import firebase_service
-from backend.services import gemini_service
-from backend.services import sheets_service
-from backend.services.mcp_router import mcp_router
-
-# ── Structured logging setup ────────────────────────────────
+from backend.src.ai_pipeline.gemini_client import initialize_gemini
+from backend.src.applications.router import router as applications_router
+from backend.src.auth.router import router as auth_router
+from backend.src.common.config import settings
+from backend.src.common.exceptions import register_exception_handlers
+from backend.src.common.jobs import ai_worker
+from backend.src.dashboard.router import router as dashboard_router
+from backend.src.database.engine import check_database_health, engine, init_db_tables
+from backend.src.dispatches.router import router as volunteer_tasks_router
+from backend.src.notifications.router import router as notifications_router
+from backend.src.reception.router import router as reception_router
+from backend.src.users.router import router as users_router
+from backend.src.volunteers.router import router as volunteers_router
 
 structlog.configure(
     processors=[
@@ -41,73 +40,53 @@ structlog.configure(
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.JSONRenderer(),
     ],
-    wrapper_class=structlog.make_filtering_bound_logger(logging.DEBUG),
+    wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
     logger_factory=structlog.PrintLoggerFactory(file=sys.stdout),
 )
 
 logger = structlog.get_logger(__name__)
 
 
-# ── Lifespan (startup / shutdown) ───────────────────────────
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """
-    Startup: Initialize Firebase and register MCP tools.
-    Shutdown: Clean up resources.
-    """
-    logger.info("RaahAI MCP Server starting...", env=settings.APP_ENV)
-
-    # Initialize Firebase — mandatory
-    try:
-        firebase_service.initialize_firebase()
-        logger.info("Firebase Firestore initialized successfully.")
-    except Exception as exc:
-        logger.error("CRITICAL: Firebase initialization failed.", error=str(exc))
-        # Allow startup to continue in dev mode without Firebase
-        # (so engineers can test endpoints without credentials)
-        if settings.is_production:
-            raise
-
-    # Initialize Gemini
-    try:
-        gemini_service.initialize_gemini()
-        logger.info("Gemini API initialized successfully.")
-    except Exception as exc:
-        logger.warning("Gemini initialization warning.", error=str(exc))
-
-    # Register MCP tools in router
-    mcp_router.register("firebase", firebase_service)
-    mcp_router.register("sheets", sheets_service)
     logger.info(
-        "MCP tools registered.",
-        tools=mcp_router.available_tools(),
+        "Starting RaahAI backend...",
+        env=settings.APP_ENV,
+        db_dialect=settings.db_dialect,
+        llm_mode=settings.LLM_MODE,
+        push_mode=settings.PUSH_MODE,
     )
 
-    yield  # Application running
+    if not settings.is_production and settings.db_dialect == "sqlite":
+        await init_db_tables()
 
-    logger.info("RaahAI MCP Server shutting down.")
+    db_ok, db_msg = await check_database_health()
+    if not db_ok:
+        logger.error("Database health probe failed on startup", detail=db_msg)
+    else:
+        logger.info("Database connected", detail=db_msg)
 
+    initialize_gemini()
+    await ai_worker.start()
 
-# ── FastAPI Application ──────────────────────────────────────
+    yield
+
+    await ai_worker.stop()
+    await engine.dispose()
+    logger.info("RaahAI backend shut down cleanly.")
+
 
 app = FastAPI(
-    title="RaahAI MCP Tool Server",
+    title="RaahAI Backend API",
     description=(
-        "FastAPI backend acting as the MCP Tool Gateway for the RaahAI "
-        "autonomous humanitarian NGO case intelligence pipeline.\n\n"
-        "**Architecture:** Antigravity Agents → FastAPI → Firebase Firestore\n\n"
-        "**Collections:** cases/ | traces/ | dispatch_logs/ | volunteers/"
+        "Modular FastAPI backend for RaahAI (Single-NGO User App + Reception/Admin App) "
+        "powered by PostgreSQL/MySQL, a queued 5-agent AI orchestrator, and FCM push notifications."
     ),
-    version="1.0.0",
+    version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
 )
-
-
-# ── CORS ─────────────────────────────────────────────────────
-# Allow Flutter app and Antigravity to reach this server
 
 app.add_middleware(
     CORSMiddleware,
@@ -118,72 +97,37 @@ app.add_middleware(
     expose_headers=["*"],
 )
 
+register_exception_handlers(app)
 
-# ── Global exception handler ─────────────────────────────────
+app.include_router(auth_router, prefix=settings.API_PREFIX)
+app.include_router(users_router, prefix=settings.API_PREFIX)
+app.include_router(applications_router, prefix=settings.API_PREFIX)
+app.include_router(reception_router, prefix=settings.API_PREFIX)
+app.include_router(volunteers_router, prefix=settings.API_PREFIX)
+app.include_router(volunteer_tasks_router, prefix=settings.API_PREFIX)
+app.include_router(notifications_router, prefix=settings.API_PREFIX)
+app.include_router(dashboard_router, prefix=settings.API_PREFIX)
 
-@app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
-    logger.error(
-        "Unhandled exception",
-        path=request.url.path,
-        method=request.method,
-        error=str(exc),
-    )
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={
-            "success": False,
-            "error": "Internal server error",
-            "detail": str(exc) if settings.DEBUG else "Contact system administrator.",
-        },
-    )
-
-
-from backend.routes import dashboard as dashboard_router
-from backend.routes import applications as applications_router
-from backend.routes import cases as cases_router
-
-app.include_router(ingestion_router.router, prefix=settings.API_PREFIX)
-app.include_router(firebase_router.router, prefix=settings.API_PREFIX)
-app.include_router(pipeline_router.router, prefix=settings.API_PREFIX)
-app.include_router(ngos_router.router, prefix=settings.API_PREFIX)
-app.include_router(dashboard_router.router, prefix=settings.API_PREFIX)
-app.include_router(applications_router.router, prefix=settings.API_PREFIX)
-app.include_router(cases_router.router, prefix=settings.API_PREFIX)
-
-
-# ── Health & Root ────────────────────────────────────────────
 
 @app.get("/", tags=["Health"])
-async def root():
+async def root() -> dict:
     return {
-        "system": "RaahAI MCP Tool Server",
-        "version": "1.0.0",
+        "system": settings.APP_NAME,
+        "org": settings.ORG_NAME,
+        "version": "2.0.0",
         "status": "operational",
-        "pipeline": "Intake → Validation → Severity&Impact → Action → Dispatch",
-        "database": "Firebase Firestore",
+        "database_dialect": settings.db_dialect,
+        "pipeline": "Intake → Validation → Severity&Impact → Action → DispatchRecommendation",
     }
 
 
 @app.get("/health", tags=["Health"])
-async def health_check():
-    """
-    Liveness probe — used by Cloud Run / Render.
-    Verifies Firebase connection is alive.
-    """
-    try:
-        db = firebase_service.get_db()
-        # Light probe — try to access collections list
-        db.collections()
-        firebase_ok = True
-        firebase_msg = "connected"
-    except Exception as exc:
-        firebase_ok = False
-        firebase_msg = str(exc)
-
+async def health_check() -> dict:
+    db_ok, db_msg = await check_database_health()
     return {
-        "status": "healthy" if firebase_ok else "degraded",
-        "firebase": firebase_msg,
+        "status": "healthy" if db_ok else "degraded",
+        "database": db_msg,
         "env": settings.APP_ENV,
-        "mcp_tools": mcp_router.available_tools(),
+        "llm_mode": settings.LLM_MODE,
+        "push_mode": settings.PUSH_MODE,
     }
