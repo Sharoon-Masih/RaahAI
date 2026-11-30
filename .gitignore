@@ -2,8 +2,6 @@
 *.json
 
 # Environment variables and secrets
-.env
-.env.*
 !.env.example
 
 # Firebase credentials
@@ -19,6 +17,7 @@ raahai-f1bdd-firebase-adminsdk-fbsvc-46e77a2f71.json
 .venv/
 __pycache__/
 *.py[cod]
+*.db
 .pytest_cache/
 .mypy_cache/
 
@@ -29,7 +28,6 @@ node_modules/
 config.bat
 
 # IDE and editor
-.vscode/
 .idea/
 
 # OS files
