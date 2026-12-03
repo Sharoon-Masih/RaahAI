@@ -1,180 +1,79 @@
-// lib/main.dart
-
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 
-import 'core/constants/app_colors.dart';
-import 'core/constants/app_text_styles.dart';
-import 'core/providers/auth_provider.dart';
-import 'core/providers/cases_provider.dart';
-import 'core/providers/dashboard_provider.dart';
-import 'core/services/api_service.dart';
-import 'features/auth/login_screen.dart';
-import 'features/auth/register_screen.dart';
-import 'features/home/home_shell.dart';
+import 'core/config/firebase_initializer.dart';
+import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode_controller.dart';
+import 'features/notifications/application/notifications_controller.dart';
+import 'features/notifications/application/push_message_handler.dart';
+import 'features/notifications/application/push_service.dart';
+import 'features/notifications/presentation/in_app_push_banner.dart';
 
-// Global navigator key to allow navigation from the service layer on 401 errors
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
-
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const RaahAiApp());
+  usePathUrlStrategy();
+
+  final firebaseStatus = await FirebaseInitializer.initialize();
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        firebaseReadyProvider.overrideWith(
+          (_) => firebaseStatus == FirebaseInitStatus.initialized,
+        ),
+      ],
+      child: const RaahAiApp(),
+    ),
+  );
 }
 
-class RaahAiApp extends StatefulWidget {
+class RaahAiApp extends ConsumerStatefulWidget {
   const RaahAiApp({super.key});
 
   @override
-  State<RaahAiApp> createState() => _RaahAiAppState();
+  ConsumerState<RaahAiApp> createState() => _RaahAiAppState();
 }
 
-class _RaahAiAppState extends State<RaahAiApp> {
+class _RaahAiAppState extends ConsumerState<RaahAiApp> {
+  late final AppLifecycleListener _lifecycleListener;
+
   @override
   void initState() {
     super.initState();
-    // Register the 401 unauthorized redirect callback in ApiService
-    ApiService.onUnauthorized = () {
-      final context = navigatorKey.currentContext;
-      if (context != null) {
-        // Clear local state first
-        Provider.of<AuthProvider>(context, listen: false).logout();
-        // Redirect to Login Screen, clearing navigation stack
-        navigatorKey.currentState?.pushNamedAndRemoveUntil('/login', (route) => false);
-      }
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider<AuthProvider>(
-          create: (_) => AuthProvider()..checkAuthStatus(),
-        ),
-        ChangeNotifierProvider<CasesProvider>(
-          create: (_) => CasesProvider(),
-        ),
-        ChangeNotifierProvider<DashboardProvider>(
-          create: (_) => DashboardProvider(),
-        ),
-      ],
-      child: MaterialApp(
-        title: 'RaahAI',
-        navigatorKey: navigatorKey,
-        debugShowCheckedModeBanner: false,
-        themeMode: ThemeMode.dark,
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: AppColors.background,
-          colorScheme: const ColorScheme.dark(
-            primary: AppColors.primaryAccent,
-            secondary: AppColors.secondary,
-            surface: AppColors.surface,
-            error: AppColors.critical,
-          ),
-          cardTheme: CardThemeData(
-            color: AppColors.surfaceElevated,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: AppColors.border, width: 1),
-            ),
-            elevation: 0,
-            margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-          ),
-          appBarTheme: AppBarTheme(
-            backgroundColor: AppColors.background,
-            elevation: 0,
-            iconTheme: const IconThemeData(color: AppColors.textPrimary),
-            titleTextStyle: AppTextStyles.heading3(color: AppColors.textPrimary),
-          ),
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: AppColors.surface,
-            labelStyle: AppTextStyles.bodyMedium(color: AppColors.textMuted),
-            hintStyle: AppTextStyles.bodyMedium(color: AppColors.textMuted),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.primaryAccent, width: 1.5),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.critical),
-            ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          ),
-          elevatedButtonTheme: ElevatedButtonThemeData(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryAccent,
-              foregroundColor: AppColors.background,
-              textStyle: AppTextStyles.labelMedium(color: AppColors.background, fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              elevation: 0,
-            ),
-          ),
-          textButtonTheme: TextButtonThemeData(
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.secondary,
-              textStyle: AppTextStyles.labelMedium(color: AppColors.secondary),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-          ),
-        ),
-        routes: {
-          '/login': (context) => const LoginScreen(),
-          '/register': (context) => const RegisterScreen(),
-          '/home': (context) => const HomeShell(),
-        },
-        home: const AuthGateway(),
-      ),
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        ref.read(notificationsControllerProvider.notifier).refresh();
+      },
     );
   }
-}
 
-class AuthGateway extends StatelessWidget {
-  const AuthGateway({super.key});
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Listen to AuthProvider's state to determine route
-    final authProvider = Provider.of<AuthProvider>(context);
+    final themeMode = ref.watch(themeModeProvider);
+    final router = ref.watch(appRouterProvider);
+    ref.watch(pushSessionLifecycleProvider);
+    ref.watch(pushDeepLinkLifecycleProvider);
 
-    if (authProvider.isLoading) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryAccent),
-              ),
-              SizedBox(height: 16),
-              Text(
-                'Initializing RaahAI...',
-                style: TextStyle(color: AppColors.textMuted),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (authProvider.isAuthenticated) {
-      return const HomeShell();
-    }
-
-    return const LoginScreen();
+    return MaterialApp.router(
+      title: 'RaahAI',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: themeMode,
+      routerConfig: router,
+      builder: (context, child) {
+        return InAppPushBannerHost(
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+    );
   }
 }

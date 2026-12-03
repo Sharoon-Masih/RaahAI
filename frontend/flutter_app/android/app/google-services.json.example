@@ -1,0 +1,24 @@
+{
+  "_comment": "TEMPLATE ONLY: Download real google-services.json from Firebase Console for project raahai-62cbf (package com.raahai.raahai) and save as android/app/google-services.json.",
+  "project_info": {
+    "project_number": "REPLACE_WITH_PROJECT_NUMBER",
+    "project_id": "raahai-62cbf",
+    "storage_bucket": "raahai-62cbf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "REPLACE_WITH_ANDROID_APP_ID",
+        "android_client_info": {
+          "package_name": "com.raahai.raahai"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "REPLACE_WITH_ANDROID_API_KEY"
+        }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}
