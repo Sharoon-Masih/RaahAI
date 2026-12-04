@@ -2,8 +2,6 @@
 *.json
 
 # Environment variables and secrets
-.env
-.env.*
 !.env.example
 
 # Firebase credentials
@@ -30,7 +28,6 @@ node_modules/
 config.bat
 
 # IDE and editor
-.vscode/
 .idea/
 
 # OS files
