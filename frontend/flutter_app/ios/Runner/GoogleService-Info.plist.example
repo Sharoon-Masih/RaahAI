@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- TEMPLATE ONLY: Download real GoogleService-Info.plist from Firebase Console for project raahai-62cbf (bundle com.raahai.raahai) and save as ios/Runner/GoogleService-Info.plist. -->
+<plist version="1.0">
+<dict>
+	<key>PROJECT_ID</key>
+	<string>raahai-62cbf</string>
+	<key>BUNDLE_ID</key>
+	<string>com.raahai.raahai</string>
+	<key>GCM_SENDER_ID</key>
+	<string>REPLACE_WITH_SENDER_ID</string>
+	<key>GOOGLE_APP_ID</key>
+	<string>REPLACE_WITH_IOS_APP_ID</string>
+	<key>API_KEY</key>
+	<string>REPLACE_WITH_IOS_API_KEY</string>
+</dict>
+</plist>
