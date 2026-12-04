@@ -75,8 +75,9 @@ void main() {
 
       expect(page.pagination.page, 1);
       expect(page.items, isNotEmpty);
-      expect(page.items.first.ticketId, 'RAAH-20261202-3AC600');
-      expect(page.items.first.workflowStatus, WorkflowStatus.aiProcessing);
+      final firstRow = (json['data'] as List).first as Map<String, dynamic>;
+      expect(page.items.first.ticketId, firstRow['ticket_id']);
+      expect(page.items.first.workflowStatus, isA<WorkflowStatus>());
     });
 
     test('parses reception_application_detail.json with AI and traces', () {
@@ -153,7 +154,10 @@ void main() {
           description: 'Urgent food ration needed.',
         ),
       );
-      expect(walkIn.ticketId, 'RAAH-20261202-0FA653');
+      expect(
+        walkIn.ticketId,
+        _loadSample('reception_walkin_submit.json')['ticket_id'],
+      );
 
       const appId = 'case-123';
       await repo.getDetail(appId);

@@ -131,11 +131,13 @@ class InAppPushBannerHost extends ConsumerWidget {
                                     ),
                                   ),
                                   IconButton(
+                                    // No `tooltip`: this host sits above the Navigator,
+                                    // so there is no Overlay for a Tooltip to use.
                                     icon: const Icon(
                                       Icons.close_rounded,
                                       size: 18,
+                                      semanticLabel: 'Dismiss',
                                     ),
-                                    tooltip: 'Dismiss',
                                     onPressed: () {
                                       ref
                                           .read(

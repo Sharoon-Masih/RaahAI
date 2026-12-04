@@ -65,6 +65,10 @@ void main() {
     });
 
     testWidgets('validates required fields on empty submit', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeCreateVolunteersRepository();
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));

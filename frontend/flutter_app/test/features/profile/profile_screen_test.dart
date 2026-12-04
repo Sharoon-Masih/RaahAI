@@ -59,6 +59,10 @@ void main() {
   group('ProfileScreen Tests (T2.10)', () {
     for (final role in UserRole.values) {
       testWidgets('Displays correct role badge for ${role.toApi()}', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
         SharedPreferences.setMockInitialValues({});
         final storage = SecureTokenStorage(forceWebFallback: true);
         final controller = SessionController(storage);
@@ -106,6 +110,10 @@ void main() {
     }
 
     testWidgets('Saves edits via PATCH /users/me and updates SessionController', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       final storage = SecureTokenStorage(forceWebFallback: true);
       final controller = SessionController(storage);

@@ -135,6 +135,10 @@ void main() {
     });
 
     testWidgets('displays error state when repository throws', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeDetailVolunteersRepository()..getVolunteerThrows = true;
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));

@@ -121,6 +121,10 @@ void main() {
     });
 
     testWidgets('filters list by availability chip', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeVolunteersRepository();
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));
@@ -136,6 +140,10 @@ void main() {
     });
 
     testWidgets('shows empty state when no volunteers match', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeVolunteersRepository();
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));

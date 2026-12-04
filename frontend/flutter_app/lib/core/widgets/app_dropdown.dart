@@ -29,6 +29,7 @@ class AppDropdown<T> extends StatelessWidget {
 
     return DropdownButtonFormField<T>(
       value: value,
+      isExpanded: true,
       items: items,
       onChanged: enabled ? onChanged : null,
       decoration: InputDecoration(

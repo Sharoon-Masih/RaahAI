@@ -87,6 +87,10 @@ void main() {
   group('VolunteerTaskDetailScreen Widget Tests (T6.4)', () {
     testWidgets('renders case summary, contact PhoneLink, Maps, instruction & Start task',
         (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       final storage = SecureTokenStorage(forceWebFallback: true);
       final fakeRepo = _StubVolunteerTasksRepository(
@@ -161,6 +165,10 @@ void main() {
 
     testWidgets('shows Reception reopen reason banner at the top when reopened',
         (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       final storage = SecureTokenStorage(forceWebFallback: true);
       final fakeRepo = _StubVolunteerTasksRepository(
@@ -215,6 +223,10 @@ void main() {
     });
 
     testWidgets('renders ErrorState when task load fails', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       final storage = SecureTokenStorage(forceWebFallback: true);
       final fakeRepo = _StubVolunteerTasksRepository(

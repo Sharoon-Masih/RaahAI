@@ -375,6 +375,7 @@ class _CreateVolunteerScreenState extends ConsumerState<CreateVolunteerScreen> {
                       ElevatedButton(
                         onPressed: _addCustomSkill,
                         style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 14,

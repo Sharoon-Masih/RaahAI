@@ -58,6 +58,10 @@ void main() {
   group('RegisterScreen Tests (T2.7)', () {
     testWidgets('Shows NGO staff/volunteer notice and requires email or phone', (tester) async {
       SharedPreferences.setMockInitialValues({});
+        tester.view.physicalSize = const Size(900, 1800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
       final storage = SecureTokenStorage(forceWebFallback: true);
 
       await tester.pumpWidget(
@@ -90,6 +94,10 @@ void main() {
 
     testWidgets('Successful applicant registration signs in and redirects to /applicant/home', (tester) async {
       SharedPreferences.setMockInitialValues({});
+        tester.view.physicalSize = const Size(900, 1800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
       final storage = SecureTokenStorage(forceWebFallback: true);
       final repo = AuthRepository(
         createDioClient(
@@ -135,7 +143,7 @@ void main() {
       await tester.tap(find.text('Create account'));
       await tester.pumpAndSettle();
 
-      expect(find.text(AppRoutes.applicantHome), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path, AppRoutes.applicantHome);
       final pair = await storage.readTokenPair();
       expect(pair?.accessToken, 'new-acc-1');
     });

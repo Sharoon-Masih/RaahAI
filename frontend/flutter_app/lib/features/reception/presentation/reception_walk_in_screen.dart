@@ -79,7 +79,9 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
     final flags = <String>[];
     if (_signalMedical) flags.add('[EMERGENCY: Medical condition flagged]');
     if (_signalChildren) flags.add('[URGENT: Children / infants at risk]');
-    if (_signalZeroIncome) flags.add('[CRITICAL: No household income reported]');
+    if (_signalZeroIncome) {
+      flags.add('[CRITICAL: No household income reported]');
+    }
 
     if (flags.isEmpty) return baseDesc;
     return '$baseDesc\n\nPriority Signals: ${flags.join(' ')}'.trim();
@@ -96,7 +98,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
       if (_rawTextController.text.trim().isEmpty) {
         AppSnackbar.show(
           context,
-          message: 'Please enter the applicant\'s voice transcript or raw message.',
+          message:
+              'Please enter the applicant\'s voice transcript or raw message.',
           type: AppSnackbarType.error,
         );
         return;
@@ -197,7 +200,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                     ? 'This applicant or phone matches an existing application. It has been registered and routed to Triage with a duplicate flag.'
                     : 'The case has been accepted and dispatched to the RaahAI 5-Agent Intelligence Pipeline.',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
+                  color:
+                      theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
                 ),
               ),
               const SizedBox(height: 16),
@@ -205,7 +209,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  color: theme.colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: appTheme.borderColor),
                 ),
@@ -235,7 +240,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                           icon: const Icon(Icons.copy_rounded, size: 20),
                           tooltip: 'Copy Ticket ID',
                           onPressed: () {
-                            Clipboard.setData(ClipboardData(text: result.ticketId));
+                            Clipboard.setData(
+                                ClipboardData(text: result.ticketId));
                             AppSnackbar.show(
                               context,
                               message: 'Ticket ID copied to clipboard.',
@@ -271,7 +277,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                     variant: AppButtonVariant.gradientPrimary,
                     onPressed: () {
                       Navigator.of(dialogCtx).pop();
-                      context.go(AppRoutes.receptionCaseDetailPath(result.applicationId));
+                      context.go(AppRoutes.receptionCaseDetailPath(
+                          result.applicationId));
                     },
                   ),
                 ),
@@ -358,7 +365,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withValues(alpha: 0.25),
+                    color: theme.colorScheme.primaryContainer
+                        .withValues(alpha: 0.25),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: theme.colorScheme.primary.withValues(alpha: 0.2),
@@ -388,7 +396,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                             Text(
                               'Register citizen walk-ins or telephone callers. Submissions bypass citizen login and are immediately routed through the 5-Agent Antigravity verification and prioritization pipeline.',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.85),
+                                color: theme.textTheme.bodySmall?.color
+                                    ?.withValues(alpha: 0.85),
                               ),
                             ),
                           ],
@@ -403,7 +412,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                    color: theme.colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: appTheme.borderColor),
                   ),
@@ -413,7 +423,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                         child: InkWell(
                           onTap: state.isSubmitting
                               ? null
-                              : () => setState(() => _mode = IntakeMode.structured),
+                              : () =>
+                                  setState(() => _mode = IntakeMode.structured),
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 10),
@@ -457,7 +468,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                         child: InkWell(
                           onTap: state.isSubmitting
                               ? null
-                              : () => setState(() => _mode = IntakeMode.rawText),
+                              : () =>
+                                  setState(() => _mode = IntakeMode.rawText),
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 10),
@@ -481,15 +493,19 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
                                       : null,
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'Verbatim Transcript / Audio Notes',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: _mode == IntakeMode.rawText
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: _mode == IntakeMode.rawText
-                                        ? theme.colorScheme.primary
-                                        : null,
+                                Flexible(
+                                  child: Text(
+                                    'Verbatim Transcript / Audio Notes',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: _mode == IntakeMode.rawText
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: _mode == IntakeMode.rawText
+                                          ? theme.colorScheme.primary
+                                          : null,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -692,15 +708,19 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '3. Case Narrative & Officer Notes',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+            Expanded(
+              child: Text(
+                '3. Case Narrative & Officer Notes',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             TextButton.icon(
               icon: Icon(
-                _isUrduText ? Icons.check_circle_rounded : Icons.translate_rounded,
+                _isUrduText
+                    ? Icons.check_circle_rounded
+                    : Icons.translate_rounded,
                 size: 16,
               ),
               label: Text(_isUrduText ? 'Urdu RTL Active' : 'Urdu/Roman Mode'),
@@ -716,8 +736,8 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
           textAlign: _isUrduText ? TextAlign.right : TextAlign.left,
           decoration: InputDecoration(
             hintText: _isUrduText
-              ? 'مستحق شہری کی تفصیلات اور وجوہات یہاں درج کریں...'
-              : 'Record applicant\'s situation, family background, and immediate aid needed...',
+                ? 'مستحق شہری کی تفصیلات اور وجوہات یہاں درج کریں...'
+                : 'Record applicant\'s situation, family background, and immediate aid needed...',
             filled: true,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -806,7 +826,6 @@ class _ReceptionWalkInScreenState extends ConsumerState<ReceptionWalkInScreen> {
           ),
         ),
         const SizedBox(height: 20),
-
         Text(
           'Optional Contact Overrides',
           style: theme.textTheme.titleSmall?.copyWith(

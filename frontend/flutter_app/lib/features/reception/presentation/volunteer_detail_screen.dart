@@ -304,6 +304,7 @@ class _VolunteerDetailScreenState
                 ),
               ),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                 icon: state.isActionLoading
                     ? const SizedBox(
                         width: 14,
@@ -732,6 +733,7 @@ class _VolunteerDetailScreenState
               child: const Text('Cancel'),
             ),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
                   final pwd = passwordController.text.trim();
@@ -812,6 +814,7 @@ class _VolunteerDetailScreenState
               child: const Text('Cancel'),
             ),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
                   final input = UpdateVolunteerInput(

@@ -84,6 +84,7 @@ class _VolunteersScreenState extends ConsumerState<VolunteersScreen> {
             padding: const EdgeInsets.only(right: 16),
             child: AppButton(
               label: 'Add Volunteer',
+              fullWidth: false,
               icon: Icons.person_add_rounded,
               variant: AppButtonVariant.gradientPrimary,
               onPressed: () => context.go(AppRoutes.receptionVolunteersNew),

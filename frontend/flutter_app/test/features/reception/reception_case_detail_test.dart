@@ -210,6 +210,10 @@ void main() {
   group('ReceptionCaseDetailScreen Widget Tests', () {
     testWidgets('renders case detail with AI intelligence card and action buttons',
         (tester) async {
+      tester.view.physicalSize = const Size(900, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final dio = Dio(BaseOptions(baseUrl: 'https://test.api'));
       dio.httpClientAdapter = _DetailStubAdapter((options) async {
         return _json(200, sampleDetailJson);
@@ -231,7 +235,9 @@ void main() {
 
       // Pump through async loads
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
       expect(find.text('RAAH-20261202-3AC600'), findsAtLeast(1));
       expect(find.text('Fatima Zahra'), findsOneWidget);

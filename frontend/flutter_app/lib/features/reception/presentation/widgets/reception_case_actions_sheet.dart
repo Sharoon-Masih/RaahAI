@@ -43,10 +43,19 @@ class ReceptionCaseActionsSheet extends ConsumerStatefulWidget {
   final ReceptionCaseDetail detail;
   final ReceptionActionType initialAction;
 
-  final Future<void> Function({String? notes, String? volunteerId, String? volunteerInstruction, String? smsText}) onApprove;
-  final Future<void> Function({required String volunteerId, String? instruction, String? smsText}) onAssignVolunteer;
-  final Future<void> Function({required List<String> reasons, String? adminNotes}) onRaiseObjection;
-  final Future<void> Function({required String reason, String? adminNotes}) onReject;
+  final Future<void> Function(
+      {String? notes,
+      String? volunteerId,
+      String? volunteerInstruction,
+      String? smsText}) onApprove;
+  final Future<void> Function(
+      {required String volunteerId,
+      String? instruction,
+      String? smsText}) onAssignVolunteer;
+  final Future<void> Function(
+      {required List<String> reasons, String? adminNotes}) onRaiseObjection;
+  final Future<void> Function({required String reason, String? adminNotes})
+      onReject;
   final Future<void> Function({String? completionNote}) onComplete;
   final Future<void> Function({required String reason}) onReopen;
 
@@ -55,10 +64,20 @@ class ReceptionCaseActionsSheet extends ConsumerStatefulWidget {
     BuildContext context, {
     required ReceptionCaseDetail detail,
     required ReceptionActionType initialAction,
-    required Future<void> Function({String? notes, String? volunteerId, String? volunteerInstruction, String? smsText}) onApprove,
-    required Future<void> Function({required String volunteerId, String? instruction, String? smsText}) onAssignVolunteer,
-    required Future<void> Function({required List<String> reasons, String? adminNotes}) onRaiseObjection,
-    required Future<void> Function({required String reason, String? adminNotes}) onReject,
+    required Future<void> Function(
+            {String? notes,
+            String? volunteerId,
+            String? volunteerInstruction,
+            String? smsText})
+        onApprove,
+    required Future<void> Function(
+            {required String volunteerId, String? instruction, String? smsText})
+        onAssignVolunteer,
+    required Future<void> Function(
+            {required List<String> reasons, String? adminNotes})
+        onRaiseObjection,
+    required Future<void> Function({required String reason, String? adminNotes})
+        onReject,
     required Future<void> Function({String? completionNote}) onComplete,
     required Future<void> Function({required String reason}) onReopen,
   }) {
@@ -133,13 +152,15 @@ class _ReceptionCaseActionsSheetState
 
     // Prefill instructions and SMS from AI recommendations if available
     if (ai != null) {
-      if (ai.recommendedActionPlan != null && ai.recommendedActionPlan!.isNotEmpty) {
+      if (ai.recommendedActionPlan != null &&
+          ai.recommendedActionPlan!.isNotEmpty) {
         _volunteerInstructionController.text = ai.recommendedActionPlan!;
       }
       if (ai.suggestedSmsDraft != null && ai.suggestedSmsDraft!.isNotEmpty) {
         _smsTextController.text = ai.suggestedSmsDraft!;
       }
-      if (ai.recommendedVolunteerId != null && ai.recommendedVolunteerId!.isNotEmpty) {
+      if (ai.recommendedVolunteerId != null &&
+          ai.recommendedVolunteerId!.isNotEmpty) {
         _volunteerIdController.text = ai.recommendedVolunteerId!;
       }
     }
@@ -165,8 +186,11 @@ class _ReceptionCaseActionsSheetState
           _isLoadingVolunteers = false;
 
           // If prefilled volunteer ID matches, select it
-          if (_volunteerIdController.text.isNotEmpty && _selectedVolunteer == null) {
-            final match = _volunteersList.where((v) => v.id == _volunteerIdController.text).firstOrNull;
+          if (_volunteerIdController.text.isNotEmpty &&
+              _selectedVolunteer == null) {
+            final match = _volunteersList
+                .where((v) => v.id == _volunteerIdController.text)
+                .firstOrNull;
             if (match != null) {
               _selectedVolunteer = match;
             }
@@ -202,14 +226,23 @@ class _ReceptionCaseActionsSheetState
         case ReceptionActionType.approve:
           await widget.onApprove(
             notes: _adminNotesController.text.trim(),
-            volunteerId: _selectedVolunteer?.id ?? (_volunteerIdController.text.trim().isNotEmpty ? _volunteerIdController.text.trim() : null),
-            volunteerInstruction: _volunteerInstructionController.text.trim().isNotEmpty ? _volunteerInstructionController.text.trim() : null,
-            smsText: _smsTextController.text.trim().isNotEmpty ? _smsTextController.text.trim() : null,
+            volunteerId: _selectedVolunteer?.id ??
+                (_volunteerIdController.text.trim().isNotEmpty
+                    ? _volunteerIdController.text.trim()
+                    : null),
+            volunteerInstruction:
+                _volunteerInstructionController.text.trim().isNotEmpty
+                    ? _volunteerInstructionController.text.trim()
+                    : null,
+            smsText: _smsTextController.text.trim().isNotEmpty
+                ? _smsTextController.text.trim()
+                : null,
           );
           break;
 
         case ReceptionActionType.assignVolunteer:
-          final volId = _selectedVolunteer?.id ?? _volunteerIdController.text.trim();
+          final volId =
+              _selectedVolunteer?.id ?? _volunteerIdController.text.trim();
           if (volId.isEmpty) {
             AppSnackbar.show(
               context,
@@ -231,10 +264,12 @@ class _ReceptionCaseActionsSheetState
           break;
 
         case ReceptionActionType.raiseObjection:
-          if (_selectedObjectionReasons.isEmpty && _adminNotesController.text.trim().isEmpty) {
+          if (_selectedObjectionReasons.isEmpty &&
+              _adminNotesController.text.trim().isEmpty) {
             AppSnackbar.show(
               context,
-              message: 'Select at least one objection reason or provide an explanation',
+              message:
+                  'Select at least one objection reason or provide an explanation',
               type: AppSnackbarType.warning,
             );
             setState(() => _isSubmitting = false);
@@ -323,48 +358,51 @@ class _ReceptionCaseActionsSheetState
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: appTheme.elevatedShadow,
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: bottomInset),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 12),
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.dividerColor,
-                    borderRadius: BorderRadius.circular(2),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Drag handle
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.dividerColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
 
-              // Header Bar
-              _buildHeader(context),
+                // Header Bar
+                _buildHeader(context),
 
-              // Action Switcher Tabs
-              _buildActionTabs(context),
+                // Action Switcher Tabs
+                _buildActionTabs(context),
 
-              const Divider(height: 1),
+                const Divider(height: 1),
 
-              // Action-specific form content
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: _buildCurrentActionForm(context),
+                // Action-specific form content
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: _buildCurrentActionForm(context),
+                  ),
                 ),
-              ),
 
-              const Divider(height: 1),
+                const Divider(height: 1),
 
-              // Bottom Confirmation Button
-              _buildFooterActions(context),
-            ],
+                // Bottom Confirmation Button
+                _buildFooterActions(context),
+              ],
+            ),
           ),
         ),
       ),
@@ -473,7 +511,8 @@ class _ReceptionCaseActionsSheetState
                 if (selected) {
                   setState(() {
                     _currentAction = action;
-                    if (action == ReceptionActionType.assignVolunteer && _volunteersList.isEmpty) {
+                    if (action == ReceptionActionType.assignVolunteer &&
+                        _volunteersList.isEmpty) {
                       _loadVolunteers();
                     }
                   });
@@ -519,7 +558,8 @@ class _ReceptionCaseActionsSheetState
           ),
           child: Row(
             children: [
-              const Icon(Icons.check_circle_outline_rounded, color: Colors.green),
+              const Icon(Icons.check_circle_outline_rounded,
+                  color: Colors.green),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -540,7 +580,8 @@ class _ReceptionCaseActionsSheetState
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Administrative Approval Notes (optional)',
-            hintText: 'e.g. Phone verification conducted with applicant; eligibility criteria confirmed.',
+            hintText:
+                'e.g. Phone verification conducted with applicant; eligibility criteria confirmed.',
             border: OutlineInputBorder(),
           ),
         ),
@@ -573,7 +614,8 @@ class _ReceptionCaseActionsSheetState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (ai?.recommendedVolunteerProfile != null || ai?.recommendedActionPlan != null) ...[
+        if (ai?.recommendedVolunteerProfile != null ||
+            ai?.recommendedActionPlan != null) ...[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -586,7 +628,8 @@ class _ReceptionCaseActionsSheetState
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.auto_awesome_rounded, size: 16, color: Colors.indigo),
+                    Icon(Icons.auto_awesome_rounded,
+                        size: 16, color: Colors.indigo),
                     SizedBox(width: 6),
                     Text(
                       'AI Dispatch Recommendation',
@@ -602,7 +645,8 @@ class _ReceptionCaseActionsSheetState
                   const SizedBox(height: 4),
                   Text(
                     'Profile: ${ai!.recommendedVolunteerProfile}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ],
                 if (ai?.recommendedResource != null) ...[
@@ -621,7 +665,8 @@ class _ReceptionCaseActionsSheetState
         // Volunteer Directory Picker
         Text(
           'Select Volunteer',
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          style:
+              theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         _buildVolunteerPicker(context),
@@ -633,7 +678,8 @@ class _ReceptionCaseActionsSheetState
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Field Delivery Instructions',
-            hintText: 'e.g. Deliver Ration Pack B to 2nd Floor, Street 4. Verify CNIC copy upon handoff.',
+            hintText:
+                'e.g. Deliver Ration Pack B to 2nd Floor, Street 4. Verify CNIC copy upon handoff.',
             border: OutlineInputBorder(),
           ),
         ),
@@ -645,7 +691,8 @@ class _ReceptionCaseActionsSheetState
           maxLines: 2,
           decoration: const InputDecoration(
             labelText: 'SMS Notification to Volunteer (optional)',
-            hintText: 'e.g. RaahAI: Case #123 assigned to you. Location: Orangi Town. Please check app.',
+            hintText:
+                'e.g. RaahAI: Case #123 assigned to you. Location: Orangi Town. Please check app.',
             border: OutlineInputBorder(),
           ),
         ),
@@ -675,7 +722,8 @@ class _ReceptionCaseActionsSheetState
                     },
                   )
                 : null,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onSubmitted: (val) => _loadVolunteers(search: val.trim()),
@@ -708,49 +756,58 @@ class _ReceptionCaseActionsSheetState
               border: Border.all(color: appTheme.borderColor),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: _volunteersList.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (ctx, idx) {
-                final vol = _volunteersList[idx];
-                final isSelected = _selectedVolunteer?.id == vol.id;
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _volunteersList.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (ctx, idx) {
+                  final vol = _volunteersList[idx];
+                  final isSelected = _selectedVolunteer?.id == vol.id;
 
-                return ListTile(
-                  dense: true,
-                  selected: isSelected,
-                  selectedTileColor: theme.colorScheme.primary.withOpacity(0.08),
-                  leading: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: theme.colorScheme.primary.withOpacity(0.12),
-                    child: Text(
-                      vol.fullName.isNotEmpty ? vol.fullName[0].toUpperCase() : 'V',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                        color: theme.colorScheme.primary,
+                  return ListTile(
+                    dense: true,
+                    selected: isSelected,
+                    selectedTileColor:
+                        theme.colorScheme.primary.withOpacity(0.08),
+                    leading: CircleAvatar(
+                      radius: 16,
+                      backgroundColor:
+                          theme.colorScheme.primary.withOpacity(0.12),
+                      child: Text(
+                        vol.fullName.isNotEmpty
+                            ? vol.fullName[0].toUpperCase()
+                            : 'V',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
                     ),
-                  ),
-                  title: Text(
-                    vol.fullName,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                  ),
-                  subtitle: Text(
-                    '${vol.city} ${vol.area != null ? "• ${vol.area}" : ""} • Active cases: ${vol.activeAssignmentsCount}',
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  trailing: isSelected
-                      ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 20)
-                      : null,
-                  onTap: () {
-                    setState(() {
-                      _selectedVolunteer = vol;
-                      _volunteerIdController.text = vol.id;
-                    });
-                  },
-                );
-              },
+                    title: Text(
+                      vol.fullName,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      '${vol.city} ${vol.area != null ? "• ${vol.area}" : ""} • Active cases: ${vol.activeAssignmentsCount}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    trailing: isSelected
+                        ? Icon(Icons.check_circle_rounded,
+                            color: theme.colorScheme.primary, size: 20)
+                        : null,
+                    onTap: () {
+                      setState(() {
+                        _selectedVolunteer = vol;
+                        _volunteerIdController.text = vol.id;
+                      });
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -763,7 +820,8 @@ class _ReceptionCaseActionsSheetState
             labelText: 'Volunteer UUID',
             hintText: 'Enter volunteer ID manually',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           ),
         ),
       ],
@@ -801,13 +859,12 @@ class _ReceptionCaseActionsSheetState
           ),
         ),
         const SizedBox(height: 16),
-
         Text(
           'Select Specific Objections / Deficiencies:',
-          style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: theme.textTheme.labelMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
-
         ..._commonObjectionReasons.map((reason) {
           final isChecked = _selectedObjectionReasons.contains(reason);
           return CheckboxListTile(
@@ -827,13 +884,13 @@ class _ReceptionCaseActionsSheetState
           );
         }),
         const SizedBox(height: 14),
-
         TextField(
           controller: _adminNotesController,
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Additional Instructions for Applicant',
-            hintText: 'Describe clearly what document or information is needed for resubmission...',
+            hintText:
+                'Describe clearly what document or information is needed for resubmission...',
             border: OutlineInputBorder(),
           ),
         ),
@@ -872,18 +929,17 @@ class _ReceptionCaseActionsSheetState
           ),
         ),
         const SizedBox(height: 16),
-
         TextField(
           controller: _rejectReasonController,
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Applicant-Facing Rejection Reason *',
-            hintText: 'e.g. Household income exceeds the humanitarian threshold for emergency cash grant.',
+            hintText:
+                'e.g. Household income exceeds the humanitarian threshold for emergency cash grant.',
             border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 16),
-
         TextField(
           controller: _adminNotesController,
           maxLines: 2,
@@ -928,13 +984,13 @@ class _ReceptionCaseActionsSheetState
           ),
         ),
         const SizedBox(height: 16),
-
         TextField(
           controller: _completionNoteController,
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Delivery Verification & Completion Note',
-            hintText: 'e.g. Aid delivered by volunteer Ali. Signed delivery voucher confirmed and filed in audit archive.',
+            hintText:
+                'e.g. Aid delivered by volunteer Ali. Signed delivery voucher confirmed and filed in audit archive.',
             border: OutlineInputBorder(),
           ),
         ),
@@ -973,13 +1029,13 @@ class _ReceptionCaseActionsSheetState
           ),
         ),
         const SizedBox(height: 16),
-
         TextField(
           controller: _reopenReasonController,
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Reason for Reopening Case *',
-            hintText: 'e.g. Volunteer reported applicant shifted address; re-routing to local district volunteer.',
+            hintText:
+                'e.g. Volunteer reported applicant shifted address; re-routing to local district volunteer.',
             border: OutlineInputBorder(),
           ),
         ),
@@ -994,7 +1050,8 @@ class _ReceptionCaseActionsSheetState
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+              onPressed:
+                  _isSubmitting ? null : () => Navigator.of(context).pop(),
               child: const Text('Cancel'),
             ),
           ),

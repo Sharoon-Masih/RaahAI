@@ -253,8 +253,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               onPressed: _isSubmitting ? null : _submit,
             ),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Need help?',

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -125,7 +126,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify user starts on volunteer home
-      expect(find.text(AppRoutes.volunteerHome), findsOneWidget);
+      expect(GoRouter.of(tester.element(find.byType(Navigator).first)).routeInformationProvider.value.uri.path, AppRoutes.volunteerHome);
 
       // Perform logout
       await capturedRef.read(logoutControllerProvider.notifier).logout();

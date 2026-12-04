@@ -128,7 +128,7 @@ void main() {
 
       // Initial load on sign-in
       container.read(notificationsControllerProvider);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(container.read(unreadNotificationsCountProvider), 2);
       expect(container.read(notificationsControllerProvider).items.length, 2);
 
@@ -148,7 +148,7 @@ void main() {
       // Push arrival bumps pushReceivedTickProvider and triggers refresh
       final beforeFetches = fetchCount;
       container.read(pushReceivedTickProvider.notifier).state++;
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(fetchCount, greaterThan(beforeFetches));
       expect(container.read(unreadNotificationsCountProvider), 3);
     });

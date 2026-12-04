@@ -1558,7 +1558,10 @@ class _ReceptionCaseDetailScreenState
         boxShadow: appTheme.cardShadow,
       ),
       child: SafeArea(
+        // heightFactor: 1 keeps the bar as tall as its buttons; a bare Center
+        // would expand to the full height Scaffold offers its bottom bar.
         child: Center(
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
             child: _buildActionButtonsForStatus(
@@ -1727,6 +1730,7 @@ class _ReceptionCaseDetailScreenState
               ),
             ),
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: () => _openActionSheet(
                 context,
                 detail,

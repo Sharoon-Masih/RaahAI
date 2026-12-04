@@ -28,7 +28,8 @@ class StatTile extends StatefulWidget {
   State<StatTile> createState() => _StatTileState();
 }
 
-class _StatTileState extends State<StatTile> with SingleTickerProviderStateMixin {
+class _StatTileState extends State<StatTile>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _animController;
   late Animation<double> _countAnimation;
 
@@ -127,29 +128,45 @@ class _StatTileState extends State<StatTile> with SingleTickerProviderStateMixin
                     ),
                   ),
                   if (widget.trendLabel != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: (widget.isPositiveTrend ? appTheme.statusApproved : appTheme.statusObjectionRaised).withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            widget.isPositiveTrend ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                            size: 14,
-                            color: widget.isPositiveTrend ? appTheme.statusApproved : appTheme.statusObjectionRaised,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            widget.trendLabel!,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: widget.isPositiveTrend ? appTheme.statusApproved : appTheme.statusObjectionRaised,
-                              fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: (widget.isPositiveTrend
+                                  ? appTheme.statusApproved
+                                  : appTheme.statusObjectionRaised)
+                              .withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              widget.isPositiveTrend
+                                  ? Icons.trending_up_rounded
+                                  : Icons.trending_down_rounded,
+                              size: 14,
+                              color: widget.isPositiveTrend
+                                  ? appTheme.statusApproved
+                                  : appTheme.statusObjectionRaised,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                widget.trendLabel!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: widget.isPositiveTrend
+                                      ? appTheme.statusApproved
+                                      : appTheme.statusObjectionRaised,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                 ],

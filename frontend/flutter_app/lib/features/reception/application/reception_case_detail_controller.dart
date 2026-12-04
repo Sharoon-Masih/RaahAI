@@ -315,8 +315,8 @@ final receptionCaseDetailControllerProvider = StateNotifierProvider.autoDispose
     .family<ReceptionCaseDetailController, ReceptionCaseDetailState, String>(
   (ref, id) {
     final repository = ref.watch(receptionRepositoryProvider);
-    final controller = ReceptionCaseDetailController(repository, id);
-    ref.onDispose(controller.dispose);
-    return controller;
+    // StateNotifierProvider disposes the notifier itself; calling dispose again
+    // via ref.onDispose would trigger a "used after dispose" assertion.
+    return ReceptionCaseDetailController(repository, id);
   },
 );

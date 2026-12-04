@@ -68,6 +68,10 @@ void main() {
 
   group('ApplicantApplyScreen Tests (T4.3)', () {
     testWidgets('Free text mode submits raw_input, shows ticket confirmation, and opens case detail', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       final storage = SecureTokenStorage(forceWebFallback: true);
       Map<String, dynamic>? capturedBody;
@@ -153,6 +157,10 @@ void main() {
     });
 
     testWidgets('Structured form mode walks 4 steps and submits structured fields', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       final storage = SecureTokenStorage(forceWebFallback: true);
       Map<String, dynamic>? capturedBody;

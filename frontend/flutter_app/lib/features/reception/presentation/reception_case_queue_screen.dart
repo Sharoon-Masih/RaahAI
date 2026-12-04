@@ -286,6 +286,7 @@ class _QueueHeader extends StatelessWidget {
           AppButton(
             label: 'New Walk-In',
             icon: Icons.add_rounded,
+            fullWidth: false,
             onPressed: onNewWalkIn,
           ),
         ],

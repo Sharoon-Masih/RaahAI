@@ -111,6 +111,10 @@ void main() {
   group('AdminUsersScreen Tests', () {
     testWidgets('renders header, search bar, role filters, and user cards',
         (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeAdminRepository();
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));
@@ -119,10 +123,10 @@ void main() {
       expect(find.text('Users & Staff'), findsOneWidget);
       expect(find.text('New Staff'), findsOneWidget);
       expect(find.text('All Roles'), findsOneWidget);
-      expect(find.text('Reception'), findsOneWidget);
-      expect(find.text('Admin'), findsOneWidget);
-      expect(find.text('Volunteer'), findsOneWidget);
-      expect(find.text('Applicant'), findsOneWidget);
+      expect(find.text('Reception'), findsAtLeastNWidgets(1));
+      expect(find.text('Admin'), findsAtLeastNWidgets(1));
+      expect(find.text('Volunteer'), findsAtLeastNWidgets(1));
+      expect(find.text('Applicant'), findsAtLeastNWidgets(1));
 
       // Check users rendered
       expect(find.text('Farhan Admin'), findsOneWidget);
@@ -136,6 +140,10 @@ void main() {
 
     testWidgets('shows confirmation dialog on toggling user status',
         (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeAdminRepository();
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));

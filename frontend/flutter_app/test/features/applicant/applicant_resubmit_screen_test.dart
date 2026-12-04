@@ -66,6 +66,10 @@ void main() {
 
   group('ApplicantResubmitScreen Tests (T4.6)', () {
     testWidgets('Shows pinned objection reasons, resubmission count, and returns to detail on PATCH /resubmit', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       final storage = SecureTokenStorage(forceWebFallback: true);
       var resubmitted = false;

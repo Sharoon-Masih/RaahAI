@@ -43,6 +43,10 @@ void main() {
   group('ReceptionWalkInScreen Tests', () {
     testWidgets('renders all citizen identification and aid requisition inputs',
         (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeReceptionRepository();
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));
@@ -70,6 +74,10 @@ void main() {
 
     testWidgets('toggles between structured form and verbatim audio notes mode',
         (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeReceptionRepository();
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));
@@ -92,6 +100,10 @@ void main() {
     });
 
     testWidgets('validates required fields on empty submit', (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fakeRepo = FakeReceptionRepository();
 
       await tester.pumpWidget(buildTestWidget(repo: fakeRepo));

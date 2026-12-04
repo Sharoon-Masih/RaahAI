@@ -243,6 +243,7 @@ class _ApplicantApplyScreenState extends ConsumerState<ApplicantApplyScreen> {
         actions: [
           AppButton(
             label: 'Open case detail',
+            fullWidth: false,
             onPressed: () {
               Navigator.of(ctx).pop();
               context.go(AppRoutes.applicantCaseDetailPath(result.applicationId));

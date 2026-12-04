@@ -88,6 +88,10 @@ void main() {
 
   group('AiTraceViewerDrawer Tests', () {
     testWidgets('renders drawer header, status, stage, and total steps', (tester) async {
+      tester.view.physicalSize = const Size(900, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         createSubject(
           traces: sampleTraces,
@@ -106,6 +110,10 @@ void main() {
     });
 
     testWidgets('renders 5-agent pipeline progress ribbon', (tester) async {
+      tester.view.physicalSize = const Size(900, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         createSubject(
           traces: sampleTraces,
@@ -123,6 +131,10 @@ void main() {
     });
 
     testWidgets('displays all trace steps with agent names and tool call chips', (tester) async {
+      tester.view.physicalSize = const Size(900, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         createSubject(
           traces: sampleTraces,
@@ -153,6 +165,10 @@ void main() {
     });
 
     testWidgets('displays empty state when traces list is empty', (tester) async {
+      tester.view.physicalSize = const Size(900, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         createSubject(
           traces: const [],
@@ -166,6 +182,10 @@ void main() {
     });
 
     testWidgets('invokes onClose when close button or footer close is tapped', (tester) async {
+      tester.view.physicalSize = const Size(900, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       var closed = false;
       await tester.pumpWidget(
         createSubject(

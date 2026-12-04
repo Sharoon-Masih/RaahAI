@@ -145,6 +145,7 @@ class _DashboardHeader extends StatelessWidget {
               AppButton(
                 label: 'New Walk-In',
                 icon: Icons.add_rounded,
+                fullWidth: false,
                 onPressed: onWalkIn,
               ),
             ],

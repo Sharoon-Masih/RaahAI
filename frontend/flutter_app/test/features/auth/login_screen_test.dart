@@ -134,6 +134,10 @@ void main() {
     ]) {
       testWidgets('Quick-fill ${roleCase.chip} signs in and lands on ${roleCase.expectedHome}', (tester) async {
         SharedPreferences.setMockInitialValues({});
+        tester.view.physicalSize = const Size(900, 1800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
         final storage = SecureTokenStorage(forceWebFallback: true);
         final repo = AuthRepository(
           createDioClient(
@@ -174,9 +178,13 @@ void main() {
         await tester.tap(find.text(roleCase.chip));
         await tester.pump();
         await tester.tap(find.text('Sign in'));
-        await tester.pumpAndSettle();
+        // Staff dashboards run a periodic refresh timer, so pumpAndSettle would
+        // never complete; pump a bounded number of frames instead.
+        for (var i = 0; i < 15; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
 
-        expect(find.text(roleCase.expectedHome), findsOneWidget);
+        expect(router.routeInformationProvider.value.uri.path, roleCase.expectedHome);
       });
     }
   });

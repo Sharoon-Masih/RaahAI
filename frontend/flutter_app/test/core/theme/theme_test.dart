@@ -10,7 +10,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AppTheme & Tokens Tests', () {
-    test('Light theme has correct primary and extension tokens', () {
+    testWidgets('Light theme has correct primary and extension tokens', (tester) async {
       final theme = AppTheme.light;
       expect(theme.brightness, Brightness.light);
       expect(theme.colorScheme.primary, AppColors.primaryLight);
@@ -23,7 +23,7 @@ void main() {
       expect(ext.severityLow, AppColors.severityLow);
     });
 
-    test('Dark theme has correct primary and extension tokens', () {
+    testWidgets('Dark theme has correct primary and extension tokens', (tester) async {
       final theme = AppTheme.dark;
       expect(theme.brightness, Brightness.dark);
       expect(theme.colorScheme.primary, AppColors.primaryDark);

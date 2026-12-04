@@ -62,12 +62,14 @@ class ConfirmDialog extends StatelessWidget {
       actions: [
         AppButton(
           label: cancelLabel,
+          fullWidth: false,
           variant: AppButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(false),
         ),
         const SizedBox(width: 8),
         AppButton(
           label: confirmLabel,
+          fullWidth: false,
           variant: isDanger ? AppButtonVariant.danger : AppButtonVariant.gradientPrimary,
           onPressed: () {
             if (onConfirm != null) {

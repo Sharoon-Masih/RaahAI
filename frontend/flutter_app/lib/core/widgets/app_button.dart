@@ -89,11 +89,16 @@ class _AppButtonState extends State<AppButton> {
           Icon(widget.icon, size: 20),
           const SizedBox(width: 8),
         ],
-        Text(
-          widget.text,
-          style: theme.textTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: _getTextColor(colorScheme, isEnabled),
+        Flexible(
+          child: Text(
+            widget.text,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: _getTextColor(colorScheme, isEnabled),
+            ),
           ),
         ),
       ],
@@ -136,9 +141,11 @@ class _AppButtonState extends State<AppButton> {
       switch (widget.variant) {
         case AppButtonVariant.secondary:
           style = OutlinedButton.styleFrom(
-            minimumSize: Size(widget.fullWidth ? double.infinity : 0, widget.height),
+            minimumSize:
+                Size(widget.fullWidth ? double.infinity : 0, widget.height),
             side: BorderSide(color: theme.dividerColor, width: 1),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             foregroundColor: colorScheme.onSurface,
           );
           buttonWidget = OutlinedButton(
@@ -150,10 +157,12 @@ class _AppButtonState extends State<AppButton> {
 
         case AppButtonVariant.tonal:
           style = FilledButton.styleFrom(
-            minimumSize: Size(widget.fullWidth ? double.infinity : 0, widget.height),
+            minimumSize:
+                Size(widget.fullWidth ? double.infinity : 0, widget.height),
             backgroundColor: colorScheme.primaryContainer,
             foregroundColor: colorScheme.onPrimaryContainer,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             elevation: 0,
           );
           buttonWidget = FilledButton(
@@ -165,10 +174,12 @@ class _AppButtonState extends State<AppButton> {
 
         case AppButtonVariant.danger:
           style = FilledButton.styleFrom(
-            minimumSize: Size(widget.fullWidth ? double.infinity : 0, widget.height),
+            minimumSize:
+                Size(widget.fullWidth ? double.infinity : 0, widget.height),
             backgroundColor: colorScheme.error,
             foregroundColor: colorScheme.onError,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             elevation: 0,
           );
           buttonWidget = FilledButton(
@@ -180,9 +191,11 @@ class _AppButtonState extends State<AppButton> {
 
         case AppButtonVariant.ghost:
           style = TextButton.styleFrom(
-            minimumSize: Size(widget.fullWidth ? double.infinity : 0, widget.height),
+            minimumSize:
+                Size(widget.fullWidth ? double.infinity : 0, widget.height),
             foregroundColor: colorScheme.primary,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           );
           buttonWidget = TextButton(
             onPressed: isEnabled ? widget.onPressed : null,
@@ -211,7 +224,8 @@ class _AppButtonState extends State<AppButton> {
         onPointerCancel: _onPointerCancel,
         child: AnimatedScale(
           scale: scale,
-          duration: reduceMotion ? Duration.zero : AppMotion.buttonPressDuration,
+          duration:
+              reduceMotion ? Duration.zero : AppMotion.buttonPressDuration,
           curve: AppMotion.defaultCurve,
           child: buttonWidget,
         ),

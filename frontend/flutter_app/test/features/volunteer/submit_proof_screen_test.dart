@@ -101,6 +101,10 @@ void main() {
   group('SubmitProofScreen Widget Tests (T6.5)', () {
     testWidgets('validates required delivery note, picks/uploads photo, and submits',
         (tester) async {
+      tester.view.physicalSize = const Size(900, 2000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       SharedPreferences.setMockInitialValues({});
       final storage = SecureTokenStorage(forceWebFallback: true);
       final fakeRepo = _FakeVolunteerTasksRepo(
@@ -165,7 +169,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Tapping Submit without delivery note triggers inline validation error
-      await tester.tap(find.text('Submit Delivery Proof'));
+      await tester.tap(find.text('Submit Delivery Proof').last);
       await tester.pumpAndSettle();
       expect(find.text('Delivery note is required'), findsOneWidget);
 
@@ -181,7 +185,7 @@ void main() {
         find.byType(TextFormField).first,
         'Delivered 2 food ration bags and verified CNIC.',
       );
-      await tester.tap(find.text('Submit Delivery Proof'));
+      await tester.tap(find.text('Submit Delivery Proof').last);
       await tester.pumpAndSettle();
 
       expect(fakeRepo.lastSubmittedInput, isNotNull);
@@ -193,7 +197,12 @@ void main() {
         fakeRepo.lastSubmittedInput!.proofUrl,
         equals('https://cdn.raahai.org/proof.jpg'),
       );
+      // The success dialog auto-dismisses after 1400 ms, then the screen navigates.
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
       expect(find.text('Task Detail Screen'), findsOneWidget);
+      // Drain any remaining timers (snackbars, dialog dismiss) before teardown.
+      await tester.pump(const Duration(seconds: 5));
     });
   });
 }

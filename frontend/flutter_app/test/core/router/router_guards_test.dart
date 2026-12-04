@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -181,7 +182,7 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      expect(find.text(AppRoutes.applicantHome), findsOneWidget);
+      expect(GoRouter.of(tester.element(find.byType(Navigator).first)).routeInformationProvider.value.uri.path, AppRoutes.applicantHome);
     });
   });
 }
