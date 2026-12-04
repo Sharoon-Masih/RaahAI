@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import utils.session
 import logging
 import sys
 from contextlib import asynccontextmanager
