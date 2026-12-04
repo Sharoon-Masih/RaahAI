@@ -215,10 +215,14 @@ def _mock_agent_response(system_prompt: str, user_message: str) -> dict:
             crisis_type = "food"
         elif any(w in msg_lower for w in ("flood", "sailab", "barish", "paani", "ghar doob")):
             crisis_type = "flood_relief"
+        elif any(w in msg_lower for w in ("shelter", "chhat", "tent", "khaima", "beghar", "ghar jal", "fire")):
+            crisis_type = "shelter"
         elif any(w in msg_lower for w in ("school", "fees", "taleem", "books", "parhai")):
             crisis_type = "education"
         elif any(w in msg_lower for w in ("kiraya", "rent", "cash", "paise", "qarz", "bijli")):
             crisis_type = "emergency_cash"
+        elif any(w in msg_lower for w in ("other", "widow", "orphan", "yateem", "bewa")):
+            crisis_type = "other"
 
         fam_m = re.search(r"(?:family[_\s]?size[:\s]+|(\d+)\s+bachay)", msg_lower)
         family_size = 4 if has_children else 1

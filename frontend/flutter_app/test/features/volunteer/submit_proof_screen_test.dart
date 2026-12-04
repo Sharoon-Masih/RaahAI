@@ -70,14 +70,17 @@ class _FakeVolunteerTasksRepo implements VolunteerTasksRepository {
 class _FakeProofUploadService implements ProofUploadService {
   static const String _returnedUrl = 'https://cdn.raahai.org/proof.jpg';
   int uploadCalls = 0;
+  String? lastDispatchId;
 
   @override
   Future<ProofUploadResult> uploadProofImage({
+    String? dispatchId,
     required Uint8List bytes,
     required String filename,
     required void Function(double progress) onProgress,
   }) async {
     uploadCalls++;
+    lastDispatchId = dispatchId;
     onProgress(0.5);
     await Future<void>.delayed(const Duration(milliseconds: 10));
     onProgress(1.0);

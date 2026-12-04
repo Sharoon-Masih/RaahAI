@@ -416,22 +416,25 @@ class _CreateVolunteerScreenState extends ConsumerState<CreateVolunteerScreen> {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: appTheme.borderColor),
                     ),
-                    child: SwitchListTile.adaptive(
-                      title: const Text(
-                        'Available for immediate field dispatch',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                      ),
-                      subtitle: Text(
-                        _isAvailable
-                            ? 'Volunteer can be allocated to incoming verified cases.'
-                            : 'Volunteer will be marked Off-duty.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurface.withOpacity(0.65),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile.adaptive(
+                        title: const Text(
+                          'Available for immediate field dispatch',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                         ),
+                        subtitle: Text(
+                          _isAvailable
+                              ? 'Volunteer can be allocated to incoming verified cases.'
+                              : 'Volunteer will be marked Off-duty.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurface.withOpacity(0.65),
+                          ),
+                        ),
+                        value: _isAvailable,
+                        onChanged: (val) => setState(() => _isAvailable = val),
                       ),
-                      value: _isAvailable,
-                      onChanged: (val) => setState(() => _isAvailable = val),
                     ),
                   ),
 
@@ -448,45 +451,48 @@ class _CreateVolunteerScreenState extends ConsumerState<CreateVolunteerScreen> {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: appTheme.borderColor),
                     ),
-                    child: Column(
-                      children: [
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text(
-                            'Provision Volunteer Login Account',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Column(
+                        children: [
+                          SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text(
+                              'Provision Volunteer Login Account',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            'Enables the volunteer to log into the RaahAI Field Volunteer app using their phone number.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurface.withOpacity(0.65),
+                            subtitle: Text(
+                              'Enables the volunteer to log into the RaahAI Field Volunteer app using their phone number.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurface.withOpacity(0.65),
+                              ),
                             ),
+                            value: _createAccount,
+                            onChanged: (val) => setState(() => _createAccount = val),
                           ),
-                          value: _createAccount,
-                          onChanged: (val) => setState(() => _createAccount = val),
-                        ),
-                        if (_createAccount) ...[
-                          const Divider(height: 20),
-                          AppTextField(
-                            controller: _passwordController,
-                            label: 'Temporary Login Password *',
-                            hintText: 'Minimum 6 characters',
-                            prefixIcon: Icons.lock_outline_rounded,
-                            isPassword: true,
-                            validator: (v) {
-                              if (_createAccount &&
-                                  (v == null || v.trim().length < 6)) {
-                                return 'Password must be at least 6 characters';
-                              }
-                              return null;
-                            },
-                          ),
+                          if (_createAccount) ...[
+                            const Divider(height: 20),
+                            AppTextField(
+                              controller: _passwordController,
+                              label: 'Temporary Login Password *',
+                              hintText: 'Minimum 6 characters',
+                              prefixIcon: Icons.lock_outline_rounded,
+                              isPassword: true,
+                              validator: (v) {
+                                if (_createAccount &&
+                                    (v == null || v.trim().length < 6)) {
+                                  return 'Password must be at least 6 characters';
+                                }
+                                return null;
+                              },
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
 

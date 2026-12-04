@@ -79,8 +79,9 @@ String? guardRedirect({
     return null;
   }
 
-  final isPublicAuthRoute =
-      location == AppRoutes.login || location == AppRoutes.register;
+  final isPublicAuthRoute = location == AppRoutes.login ||
+      location == AppRoutes.register ||
+      location == AppRoutes.publicApply;
 
   switch (session.status) {
     case AuthStatus.unknown:
@@ -99,6 +100,10 @@ String? guardRedirect({
       final role = session.role;
       if (role == null) return AppRoutes.login;
       final roleHome = AppRoutes.homeForRole(role);
+
+      if (location == AppRoutes.publicApply) {
+        return role == UserRole.applicant ? AppRoutes.applicantApply : roleHome;
+      }
 
       // Signed in on auth or root/splash routes goes straight to role home.
       if (isPublicAuthRoute ||
@@ -205,6 +210,13 @@ GoRouter createAppRouter({
         pageBuilder: (context, state) => buildFadeThroughPage(
           state: state,
           child: const RegisterScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.publicApply,
+        pageBuilder: (context, state) => buildFadeThroughPage(
+          state: state,
+          child: const ApplicantApplyScreen(isPublicMode: true),
         ),
       ),
 

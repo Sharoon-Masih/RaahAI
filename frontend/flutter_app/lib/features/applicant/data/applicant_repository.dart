@@ -34,6 +34,23 @@ class ApplicantRepository {
     }
   }
 
+  /// Submits an unauthenticated help request via `POST /public/applications`.
+  Future<SubmitApplicationResult> submitPublicApplication(
+    SubmitApplicationInput input,
+  ) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/public/applications',
+        data: input.toJson(),
+      );
+      return SubmitApplicationResult.fromJson(
+        response.data ?? const <String, dynamic>{},
+      );
+    } catch (e) {
+      throw AppException.from(e);
+    }
+  }
+
   /// Fetches paginated applicant cases via `GET /applications/my`.
   Future<ApplicationListPage> listMyApplications({
     WorkflowStatus? workflowStatus,

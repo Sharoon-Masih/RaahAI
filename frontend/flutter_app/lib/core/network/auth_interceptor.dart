@@ -52,7 +52,8 @@ class AuthInterceptor extends Interceptor {
     final normalized = path.toLowerCase();
     return normalized.endsWith('/auth/login') ||
         normalized.endsWith('/auth/register') ||
-        normalized.endsWith('/auth/refresh');
+        normalized.endsWith('/auth/refresh') ||
+        normalized.endsWith('/public/applications');
   }
 
   @override

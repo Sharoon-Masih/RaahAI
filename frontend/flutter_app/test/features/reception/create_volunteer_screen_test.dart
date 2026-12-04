@@ -75,6 +75,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap Register Volunteer without filling fields
+      await tester.ensureVisible(find.text('Register Volunteer'));
+      await tester.pump();
       await tester.tap(find.text('Register Volunteer'));
       await tester.pumpAndSettle();
 

@@ -86,12 +86,14 @@ STEP 4 — EXTRACT ALL FIELDS
 
   crisis_type:
     → Classify strictly as ONE of these values only:
-        food | medical | education | emergency_cash | flood_relief
+        food | medical | education | emergency_cash | flood_relief | shelter | other
     → food: hunger, no food, khaana nahi, roti nahi
     → medical: hospital, operation, dawa nahi, bimaari, illness, doctor
     → education: school fees, books, tuition, college, madrassa fees
     → emergency_cash: bijli bill, rent, urgent money, qarz
     → flood_relief: flood, sayl, baarish, relief camp, displaced
+    → shelter: homeless, house fire, tent, chhat nahi, beghar
+    → other: clear welfare need not fitting the 6 categories above
     → If genuinely unclear → null (do NOT guess)
 
   family_size:

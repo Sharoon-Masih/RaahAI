@@ -269,6 +269,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 4),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.volunteer_activism_outlined, size: 18),
+              label: const Text('Apply for aid without login'),
+              onPressed: _isSubmitting
+                  ? null
+                  : () => context.go(AppRoutes.publicApply),
+            ),
             if (kDebugMode) ...[
               const Divider(height: 24),
               Text(

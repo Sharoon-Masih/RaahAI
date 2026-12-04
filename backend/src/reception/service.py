@@ -1,14 +1,18 @@
 # backend/src/reception/service.py
 from __future__ import annotations
 
+import csv
+import io
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
+from fastapi import UploadFile
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.src.ai_pipeline.contracts import CrisisType
 from backend.src.ai_pipeline.model import AIAssessment, PipelineStatus
 from backend.src.applications import service as app_service
 from backend.src.applications.model import (
@@ -30,12 +34,17 @@ from backend.src.notifications.model import NotificationEvent
 from backend.src.reception.schema import (
     ApproveApplicationRequest,
     AssignVolunteerRequest,
+    BulkUploadErrorItem,
+    BulkUploadResponse,
+    BulkUploadTicketItem,
     CompleteApplicationRequest,
     RaiseObjectionRequest,
     RejectApplicationRequest,
     ReopenTaskRequest,
 )
 from backend.src.users.model import User
+from backend.src.users.schema import normalize_phone
+from backend.src.users.service import find_user_by_phone
 from backend.src.volunteers.model import Volunteer
 from backend.src.volunteers.service import get_volunteer_by_id
 
@@ -206,9 +215,10 @@ async def approve_application(
     app.objection_source = None
 
     assigned_volunteer: Optional[Volunteer] = None
+    assigned_dispatch: Optional[Dispatch] = None
     if req.volunteer_id is not None:
         assigned_volunteer = await get_volunteer_by_id(db, req.volunteer_id)
-        await _assign_volunteer_internal(
+        assigned_dispatch = await _assign_volunteer_internal(
             db,
             app=app,
             volunteer=assigned_volunteer,
@@ -251,7 +261,7 @@ async def approve_application(
                 "volunteer_name": assigned_volunteer.full_name,
             },
         )
-        if assigned_volunteer.user_id is not None:
+        if assigned_volunteer.user_id is not None and assigned_dispatch is not None:
             await notification_service.notify_application_event(
                 db,
                 user_id=assigned_volunteer.user_id,
@@ -260,7 +270,10 @@ async def approve_application(
                 event_type=NotificationEvent.TASK_ASSIGNED_TO_VOLUNTEER,
                 title=f"New Task Assigned: {app.ticket_id}",
                 body=f"You have been assigned a {app.crisis_type or 'relief'} case in {app.location_normalized or app.location_raw or 'your area'}.",
-                extra_data={"workflow_status": app.workflow_status.value},
+                extra_data={
+                    "workflow_status": app.workflow_status.value,
+                    "dispatch_id": str(assigned_dispatch.id),
+                },
             )
     else:
         await notification_service.notify_application_event(
@@ -299,7 +312,7 @@ async def assign_volunteer(
     volunteer = await get_volunteer_by_id(db, req.volunteer_id)
     prev_status = app.workflow_status
 
-    await _assign_volunteer_internal(
+    assigned_dispatch = await _assign_volunteer_internal(
         db,
         app=app,
         volunteer=volunteer,
@@ -345,7 +358,10 @@ async def assign_volunteer(
             event_type=NotificationEvent.TASK_ASSIGNED_TO_VOLUNTEER,
             title=f"New Task Assigned: {app.ticket_id}",
             body=f"You have been assigned a {app.crisis_type or 'relief'} case in {app.location_normalized or app.location_raw or 'your area'}.",
-            extra_data={"workflow_status": WorkflowStatus.ASSIGNED.value},
+            extra_data={
+                "workflow_status": WorkflowStatus.ASSIGNED.value,
+                "dispatch_id": str(assigned_dispatch.id),
+            },
         )
 
     refreshed = await app_service.load_application_with_relations(db, app.id)
@@ -397,7 +413,10 @@ async def raise_objection(
         event_type=NotificationEvent.OBJECTION_RAISED,
         title=f"Action Required: {app.ticket_id}",
         body=f"Reception requested updates: {'; '.join(clean_reasons[:2])}",
-        extra_data={"workflow_status": WorkflowStatus.OBJECTION_RAISED.value},
+        extra_data={
+            "workflow_status": WorkflowStatus.OBJECTION_RAISED.value,
+            "objection_reasons": "; ".join(clean_reasons[:3]),
+        },
     )
 
     refreshed = await app_service.load_application_with_relations(db, app.id)
@@ -457,7 +476,10 @@ async def reject_application(
         event_type=NotificationEvent.APPLICATION_REJECTED,
         title=f"Application Update: {app.ticket_id}",
         body=f"Your application could not be approved: {app.rejection_reason}",
-        extra_data={"workflow_status": WorkflowStatus.REJECTED.value},
+        extra_data={
+            "workflow_status": WorkflowStatus.REJECTED.value,
+            "rejection_reason": app.rejection_reason or "",
+        },
     )
 
     refreshed = await app_service.load_application_with_relations(db, app.id)
@@ -572,7 +594,11 @@ async def reopen_delivery_task(
             event_type=NotificationEvent.TASK_REOPENED_FOR_VOLUNTEER,
             title=f"Task Reopened: {app.ticket_id}",
             body=f"Reception requested follow-up: {active_d.verification_note}",
-            extra_data={"workflow_status": WorkflowStatus.IN_PROGRESS.value},
+            extra_data={
+                "workflow_status": WorkflowStatus.IN_PROGRESS.value,
+                "dispatch_id": str(active_d.id),
+                "reopen_reason": active_d.verification_note or "",
+            },
         )
 
     refreshed = await app_service.load_application_with_relations(db, app.id)
@@ -621,3 +647,182 @@ async def requeue_ai_processing(
         "ticket_id": app.ticket_id,
         "workflow_status": app.workflow_status.value,
     }
+
+
+MAX_BULK_FILE_BYTES = 5 * 1024 * 1024
+MAX_BULK_ROWS = 1000
+
+
+def _pick_col(row_map: dict[str, str], *keys: str) -> str:
+    for k in keys:
+        if k in row_map and row_map[k].strip():
+            return row_map[k].strip()
+    return ""
+
+
+async def bulk_upload_applications(
+    db: AsyncSession,
+    *,
+    file: UploadFile,
+    reviewer: User,
+) -> BulkUploadResponse:
+    content = await file.read()
+    if not content:
+        raise AppError("Uploaded spreadsheet is empty.")
+    if len(content) > MAX_BULK_FILE_BYTES:
+        raise AppError("Spreadsheet exceeds maximum allowed size of 5MB.")
+
+    filename = (file.filename or "").lower()
+    raw_rows: list[tuple[int, dict[str, str]]] = []
+
+    if filename.endswith(".csv"):
+        text = content.decode("utf-8-sig", errors="ignore")
+        reader = csv.DictReader(io.StringIO(text))
+        for row_idx, row in enumerate(reader, start=2):
+            norm_map = {
+                str(k).strip().lower(): (str(v).strip() if v is not None else "")
+                for k, v in row.items()
+                if k is not None
+            }
+            if any(norm_map.values()):
+                raw_rows.append((row_idx, norm_map))
+    elif filename.endswith(".xlsx"):
+        import openpyxl
+
+        wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True)
+        sheet = wb.active
+        header_row = next(sheet.iter_rows(min_row=1, max_row=1, values_only=True), None)
+        if not header_row:
+            raise AppError("Excel file has no header row.")
+        headers = [str(h).strip().lower() if h is not None else f"col_{i}" for i, h in enumerate(header_row)]
+        for row_idx, values in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+            norm_map = {
+                headers[i]: (str(values[i]).strip() if i < len(values) and values[i] is not None else "")
+                for i in range(len(headers))
+            }
+            if any(norm_map.values()):
+                raw_rows.append((row_idx, norm_map))
+    else:
+        raise AppError("Only .csv and .xlsx files are supported.")
+
+    if not raw_rows:
+        raise AppError("Spreadsheet contains no data rows.")
+    if len(raw_rows) > MAX_BULK_ROWS:
+        raise AppError(f"Spreadsheet exceeds maximum limit of {MAX_BULK_ROWS} rows (found {len(raw_rows)}).")
+
+    created_tickets: list[BulkUploadTicketItem] = []
+    errors: list[BulkUploadErrorItem] = []
+
+    for row_num, row_map in raw_rows:
+        raw_phone = _pick_col(row_map, "phone", "mobile", "contact")
+        location = _pick_col(row_map, "location", "city", "location_text", "address")
+        description = _pick_col(row_map, "description", "notes", "details")
+        applicant_name = _pick_col(row_map, "applicant_name", "name") or None
+        crisis_raw = _pick_col(row_map, "crisis_type", "crisis").lower()
+        fam_raw = _pick_col(row_map, "family_size")
+        inc_raw = _pick_col(row_map, "income_monthly", "income")
+
+        clean_phone = normalize_phone(raw_phone)
+        if not clean_phone or sum(ch.isdigit() for ch in clean_phone) < 10:
+            errors.append(BulkUploadErrorItem(row=row_num, reason=f"Invalid or missing phone '{raw_phone}'."))
+            continue
+        if not location:
+            errors.append(BulkUploadErrorItem(row=row_num, reason="Missing location/city."))
+            continue
+        if not description:
+            errors.append(BulkUploadErrorItem(row=row_num, reason="Missing description/notes."))
+            continue
+
+        crisis_val: Optional[str] = None
+        if crisis_raw:
+            try:
+                crisis_val = CrisisType(crisis_raw).value
+            except ValueError:
+                errors.append(BulkUploadErrorItem(row=row_num, reason=f"Invalid crisis_type '{crisis_raw}'."))
+                continue
+
+        family_size = 1
+        if fam_raw:
+            try:
+                family_size = max(1, min(30, int(float(fam_raw))))
+            except ValueError:
+                errors.append(BulkUploadErrorItem(row=row_num, reason=f"Invalid family_size '{fam_raw}'."))
+                continue
+
+        income_monthly = 0
+        if inc_raw:
+            try:
+                income_monthly = max(0, int(float(inc_raw)))
+            except ValueError:
+                errors.append(BulkUploadErrorItem(row=row_num, reason=f"Invalid income_monthly '{inc_raw}'."))
+                continue
+
+        matched_user = await find_user_by_phone(db, clean_phone)
+        raw_lines = [
+            f"Name: {applicant_name}" if applicant_name else None,
+            f"Phone: {clean_phone}",
+            f"Location: {location}",
+            f"Crisis Type: {crisis_val}" if crisis_val else None,
+            f"Family Size: {family_size}",
+            f"Monthly Income: {income_monthly}",
+            f"Details: {description}",
+        ]
+        raw_input = "\n".join(line for line in raw_lines if line)
+        ticket_id = app_service.generate_ticket_id()
+
+        app = Application(
+            ticket_id=ticket_id,
+            applicant_user_id=matched_user.id if matched_user else None,
+            submitted_by_user_id=reviewer.id,
+            submission_source=SubmissionSource.RECEPTION,
+            raw_input=raw_input,
+            dedup_hash=app_service.compute_dedup_hash(clean_phone, crisis_val, raw_input),
+            applicant_name=applicant_name,
+            phone=clean_phone,
+            location_raw=location,
+            crisis_type=crisis_val,
+            family_size=family_size,
+            income_monthly=income_monthly,
+            description_original=description,
+            description_en="",
+            workflow_status=WorkflowStatus.SUBMITTED,
+        )
+        db.add(app)
+        await db.flush()
+
+        db.add(
+            AIAssessment(
+                application_id=app.id,
+                pipeline_status=PipelineStatus.QUEUED,
+                pipeline_stage="bulk_queued",
+            )
+        )
+        db.add(
+            ApplicationStatusLog(
+                application_id=app.id,
+                from_status=None,
+                to_status=WorkflowStatus.SUBMITTED.value,
+                changed_by_id=reviewer.id,
+                note="Imported via Reception bulk spreadsheet upload.",
+            )
+        )
+        created_tickets.append(
+            BulkUploadTicketItem(
+                row=row_num,
+                application_id=app.id,
+                ticket_id=ticket_id,
+                applicant_name=applicant_name,
+            )
+        )
+
+    if created_tickets:
+        await db.commit()
+        ai_worker.notify_new_job()
+
+    return BulkUploadResponse(
+        total_rows=len(raw_rows),
+        imported_count=len(created_tickets),
+        failed_count=len(errors),
+        created_tickets=created_tickets,
+        errors=errors,
+    )

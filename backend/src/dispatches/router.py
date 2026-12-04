@@ -4,14 +4,18 @@ from __future__ import annotations
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.src.common.dependencies import get_db, require_roles
 from backend.src.common.pagination import PaginatedResponse, build_pagination_meta
 from backend.src.dispatches import service
 from backend.src.dispatches.model import DispatchRecordStatus
-from backend.src.dispatches.schema import SubmitCompletionRequest, VolunteerTaskResponse
+from backend.src.dispatches.schema import (
+    ProofUploadResponse,
+    SubmitCompletionRequest,
+    VolunteerTaskResponse,
+)
 from backend.src.users.model import User, UserRole
 
 router = APIRouter(prefix="/volunteer/tasks", tags=["Volunteer Tasks"])
@@ -65,6 +69,28 @@ async def start_task(
 ) -> VolunteerTaskResponse:
     return await service.start_task(
         db, dispatch_id=dispatch_id, volunteer_user=current_user
+    )
+
+
+@router.post(
+    "/{dispatch_id}/upload-proof",
+    response_model=ProofUploadResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Volunteer App: upload delivery proof image (JPEG/PNG/WEBP, max 10MB)",
+)
+async def upload_task_proof(
+    dispatch_id: uuid.UUID,
+    request: Request,
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles(UserRole.VOLUNTEER)),
+    db: AsyncSession = Depends(get_db),
+) -> ProofUploadResponse:
+    return await service.upload_task_proof(
+        db,
+        dispatch_id=dispatch_id,
+        file=file,
+        volunteer_user=current_user,
+        base_url=str(request.base_url),
     )
 
 

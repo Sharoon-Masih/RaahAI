@@ -1,12 +1,17 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_theme_extension.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/filter_chips_bar.dart';
@@ -21,6 +26,9 @@ import '../../applicant/data/models/application_enums.dart';
 import '../../applicant/data/models/application_models.dart';
 import '../../notifications/application/notifications_controller.dart';
 import '../application/reception_queue_controller.dart';
+import '../data/bulk_file_picker.dart';
+import '../data/models/reception_models.dart';
+import '../data/reception_repository.dart';
 
 /// Filter option for status chips in the Reception Queue.
 class _StatusFilterOption {
@@ -78,6 +86,18 @@ class _ReceptionCaseQueueScreenState
     }
   }
 
+  Future<void> _openBulkUploadDialog() async {
+    final imported = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _BulkUploadDialog(),
+    );
+    if (imported == true && mounted) {
+      await ref
+          .read(receptionQueueControllerProvider.notifier)
+          .refresh(showLoading: false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(receptionQueueControllerProvider);
@@ -107,6 +127,7 @@ class _ReceptionCaseQueueScreenState
                         context.push(AppRoutes.notifications),
                     onNewWalkIn: () =>
                         context.push(AppRoutes.receptionCasesNew),
+                    onBulkUpload: _openBulkUploadDialog,
                   ),
                 ),
               ),
@@ -244,12 +265,14 @@ class _QueueHeader extends StatelessWidget {
     required this.isWide,
     required this.onNotifications,
     required this.onNewWalkIn,
+    required this.onBulkUpload,
   });
 
   final int unreadCount;
   final bool isWide;
   final VoidCallback onNotifications;
   final VoidCallback onNewWalkIn;
+  final VoidCallback onBulkUpload;
 
   @override
   Widget build(BuildContext context) {
@@ -281,7 +304,16 @@ class _QueueHeader extends StatelessWidget {
           unreadCount: unreadCount,
           onPressed: onNotifications,
         ),
+        const SizedBox(width: 6),
         if (isWide) ...[
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48),
+            ),
+            onPressed: onBulkUpload,
+            icon: const Icon(Icons.upload_file_rounded, size: 18),
+            label: const Text('Bulk Import'),
+          ),
           const SizedBox(width: 8),
           AppButton(
             label: 'New Walk-In',
@@ -289,7 +321,12 @@ class _QueueHeader extends StatelessWidget {
             fullWidth: false,
             onPressed: onNewWalkIn,
           ),
-        ],
+        ] else
+          IconButton(
+            tooltip: 'Bulk Import CSV / XLSX',
+            onPressed: onBulkUpload,
+            icon: const Icon(Icons.upload_file_rounded),
+          ),
       ],
     );
   }
@@ -753,6 +790,309 @@ class _QueueLoadingSkeleton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BulkUploadDialog extends ConsumerStatefulWidget {
+  const _BulkUploadDialog();
+
+  @override
+  ConsumerState<_BulkUploadDialog> createState() => _BulkUploadDialogState();
+}
+
+class _BulkUploadDialogState extends ConsumerState<_BulkUploadDialog> {
+  static const String _sampleCsv =
+      'applicant_name,phone,location,crisis_type,family_size,income_monthly,description\n'
+      'Fatima Bibi,03001112233,"Orangi Town, Karachi",food,5,0,Urgent monthly ration needed for children.';
+
+  final TextEditingController _csvController = TextEditingController();
+  final TextEditingController _pathController = TextEditingController();
+
+  PickedBulkFile? _selectedFile;
+  BulkUploadResult? _result;
+  String? _errorText;
+  bool _isUploading = false;
+
+  @override
+  void dispose() {
+    _csvController.dispose();
+    _pathController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFile() async {
+    setState(() => _errorText = null);
+    if (supportsNativeSpreadsheetPicker) {
+      final picked = await pickSpreadsheetFile();
+      if (!mounted) return;
+      if (picked != null) {
+        setState(() {
+          _selectedFile = picked;
+          _result = null;
+        });
+      }
+      return;
+    }
+
+    final path = _pathController.text.trim();
+    if (path.isEmpty) {
+      setState(() {
+        _errorText = 'Enter a CSV/XLSX file path or paste CSV rows below.';
+      });
+      return;
+    }
+
+    try {
+      final loaded = await readSpreadsheetFromPath(path);
+      if (!mounted) return;
+      setState(() {
+        _selectedFile = loaded;
+        _result = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _errorText = 'Could not read file: $e');
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_isUploading) return;
+    setState(() {
+      _errorText = null;
+      _result = null;
+    });
+
+    Uint8List bytes;
+    String filename;
+
+    if (_selectedFile != null) {
+      bytes = _selectedFile!.bytes;
+      filename = _selectedFile!.filename;
+    } else if (!supportsNativeSpreadsheetPicker &&
+        _pathController.text.trim().isNotEmpty &&
+        _csvController.text.trim().isEmpty) {
+      await _pickFile();
+      if (_selectedFile == null) return;
+      bytes = _selectedFile!.bytes;
+      filename = _selectedFile!.filename;
+    } else {
+      final rawCsv = _csvController.text.trim();
+      if (rawCsv.isEmpty) {
+        setState(() {
+          _errorText = 'Select a CSV/XLSX file or paste CSV rows first.';
+        });
+        return;
+      }
+      bytes = Uint8List.fromList(utf8.encode(rawCsv));
+      filename = 'bulk_import.csv';
+    }
+
+    setState(() => _isUploading = true);
+    try {
+      final res = await ref.read(receptionRepositoryProvider).bulkUpload(
+            bytes: bytes,
+            filename: filename,
+          );
+      if (!mounted) return;
+      setState(() {
+        _isUploading = false;
+        _result = res;
+      });
+      if (res.importedCount > 0) {
+        AppSnackbar.showSuccess(
+          context,
+          'Imported ${res.importedCount} of ${res.totalRows} cases.',
+        );
+      }
+    } on AppException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isUploading = false;
+        _errorText = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isUploading = false;
+        _errorText = 'Bulk upload failed. Please verify the CSV/XLSX format.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final appTheme = context.appTheme;
+
+    return AlertDialog(
+      title: const Text('Bulk Import Cases (CSV / XLSX)'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Upload a CSV or Excel (.xlsx) spreadsheet with phone, location, description, and optional applicant_name, crisis_type, family_size, income_monthly.',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              if (supportsNativeSpreadsheetPicker)
+                OutlinedButton.icon(
+                  onPressed: _isUploading ? null : _pickFile,
+                  icon: const Icon(Icons.attach_file_rounded),
+                  label: Text(
+                    _selectedFile != null
+                        ? 'Selected: ${_selectedFile!.filename} (${_selectedFile!.bytes.length} B)'
+                        : 'Choose .csv or .xlsx file',
+                  ),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _pathController,
+                        enabled: !_isUploading,
+                        decoration: const InputDecoration(
+                          labelText: 'Local .csv / .xlsx path (optional)',
+                          hintText: r'e.g. D:\cases.xlsx',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      onPressed: _isUploading ? null : _pickFile,
+                      child: const Text('Load'),
+                    ),
+                  ],
+                ),
+              if (_selectedFile != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Ready: ${_selectedFile!.filename}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _isUploading
+                          ? null
+                          : () => setState(() => _selectedFile = null),
+                      child: const Text('Clear'),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    'Or paste CSV rows directly',
+                    style: theme.textTheme.labelLarge,
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: _isUploading
+                        ? null
+                        : () {
+                            _csvController.text = _sampleCsv;
+                            setState(() => _selectedFile = null);
+                          },
+                    child: const Text('Load sample CSV'),
+                  ),
+                ],
+              ),
+              TextField(
+                controller: _csvController,
+                enabled: !_isUploading,
+                maxLines: 5,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                decoration: const InputDecoration(
+                  hintText:
+                      'applicant_name,phone,location,crisis_type,family_size,income_monthly,description',
+                ),
+              ),
+              if (_errorText != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _errorText!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: appTheme.statusObjectionRaised,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              if (_result != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest
+                        .withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: appTheme.borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Imported ${_result!.importedCount} / ${_result!.totalRows} rows (Failed: ${_result!.failedCount})',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      for (final t in _result!.createdTickets.take(5))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'Row ${t.row}: ${t.ticketId} (${t.applicantName ?? 'Applicant'})',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                      for (final err in _result!.errors.take(5))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'Row ${err.row} error: ${err.reason}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: appTheme.statusObjectionRaised,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isUploading
+              ? null
+              : () => Navigator.of(context).pop((_result?.importedCount ?? 0) > 0),
+          child: const Text('Close'),
+        ),
+        AppButton(
+          label: 'Upload & Import',
+          fullWidth: false,
+          isLoading: _isUploading,
+          onPressed: _isUploading ? null : _submit,
+        ),
+      ],
     );
   }
 }

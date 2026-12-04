@@ -28,6 +28,10 @@ class CrisisTypeCards extends StatelessWidget {
         return Icons.payments_rounded;
       case CrisisType.floodRelief:
         return Icons.flood_rounded;
+      case CrisisType.shelter:
+        return Icons.house_rounded;
+      case CrisisType.other:
+        return Icons.category_rounded;
     }
   }
 

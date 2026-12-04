@@ -31,6 +31,8 @@ _BASE_SCORES = {
     "emergency_cash": 4.5,
     "education": 3.5,
     "flood_relief": 6.5,
+    "shelter": 5.5,
+    "other": 4.0,
 }
 
 def _deterministic_score_and_impact(case: CaseObject) -> tuple[float, list[dict], TimeSensitivity]:

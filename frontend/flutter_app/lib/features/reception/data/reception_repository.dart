@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -148,6 +150,38 @@ class ReceptionRepository {
         '/reception/applications/$applicationId/requeue-ai',
       );
       return response.data ?? const {};
+    } catch (e) {
+      throw AppException.from(e);
+    }
+  }
+
+  /// `POST /reception/bulk-upload` — imports CSV or XLSX applications spreadsheet.
+  Future<BulkUploadResult> bulkUpload({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final safeName = filename.trim().isEmpty ? 'bulk_import.csv' : filename.trim();
+    final isXlsx = safeName.toLowerCase().endsWith('.xlsx');
+    final mediaType = isXlsx
+        ? DioMediaType(
+            'application',
+            'vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          )
+        : DioMediaType('text', 'csv');
+
+    try {
+      final formData = FormData.fromMap(<String, dynamic>{
+        'file': MultipartFile.fromBytes(
+          bytes,
+          filename: safeName,
+          contentType: mediaType,
+        ),
+      });
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/reception/bulk-upload',
+        data: formData,
+      );
+      return BulkUploadResult.fromJson(response.data ?? const {});
     } catch (e) {
       throw AppException.from(e);
     }

@@ -36,6 +36,13 @@ class SubmitCompletionRequest(BaseModel):
     proof_url: Optional[str] = Field(default=None, max_length=512)
 
 
+class ProofUploadResponse(BaseModel):
+    proof_url: str
+    filename: str
+    content_type: str
+    size_bytes: int
+
+
 class VolunteerTaskResponse(BaseModel):
     dispatch_id: uuid.UUID
     application_id: uuid.UUID

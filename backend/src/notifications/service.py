@@ -192,3 +192,41 @@ async def notify_application_event(
     await db.commit()
     await db.refresh(notif)
     return notif
+
+
+async def notify_staff_roles(
+    db: AsyncSession,
+    *,
+    application_id: uuid.UUID,
+    ticket_id: str,
+    event_type: NotificationEvent,
+    title: str,
+    body: str,
+    extra_data: Optional[dict] = None,
+) -> int:
+    """Notify all active RECEPTION and ADMIN staff accounts."""
+    from backend.src.users.model import User, UserRole
+
+    staff_ids = (
+        await db.execute(
+            select(User.id).where(
+                User.is_active.is_(True),
+                User.role.in_([UserRole.RECEPTION, UserRole.ADMIN]),
+            )
+        )
+    ).scalars().all()
+
+    sent_count = 0
+    for staff_id in staff_ids:
+        await notify_application_event(
+            db,
+            user_id=staff_id,
+            application_id=application_id,
+            ticket_id=ticket_id,
+            event_type=event_type,
+            title=title,
+            body=body,
+            extra_data=extra_data,
+        )
+        sent_count += 1
+    return sent_count

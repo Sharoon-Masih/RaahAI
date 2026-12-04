@@ -14,6 +14,7 @@ import 'package:raahai/features/applicant/data/applicant_repository.dart';
 import 'package:raahai/features/applicant/presentation/applicant_case_detail_screen.dart';
 import 'package:raahai/features/auth/application/session_controller.dart';
 import 'package:raahai/features/auth/data/models/user_model.dart';
+import 'package:raahai/features/notifications/data/notifications_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _ResubmitStubAdapter implements HttpClientAdapter {
@@ -75,52 +76,67 @@ void main() {
       var resubmitted = false;
       Map<String, dynamic>? capturedPatch;
 
-      final repo = ApplicantRepository(
-        createDioClient(
-          httpClientAdapter: _ResubmitStubAdapter((options, body) async {
-            if (options.method == 'PATCH' &&
-                options.uri.path.endsWith('/resubmit')) {
-              resubmitted = true;
-              capturedPatch = body;
-              return _json(200, {
-                'success': true,
-                'message': 'Resubmitted',
-                'application_id': 'app-1',
-                'ticket_id': 'RAAH-2026-500',
-                'workflow_status': 'AI_PROCESSING',
-                'is_duplicate': false,
-              });
-            }
+      final dio = createDioClient(
+        httpClientAdapter: _ResubmitStubAdapter((options, body) async {
+          if (options.uri.path.endsWith('/notifications')) {
             return _json(200, {
-              'id': 'app-1',
-              'ticket_id': 'RAAH-2026-500',
-              'submission_source': 'USER_APP',
-              'workflow_status': resubmitted ? 'AI_PROCESSING' : 'OBJECTION_RAISED',
-              'applicant_name': 'Fatima Zahra',
-              'phone': '+923009988771',
-              'location_normalized': 'Sector 4, North Karachi',
-              'crisis_type': 'food',
-              'family_size': 5,
-              'income_monthly': 0,
-              'objection_source': 'AI',
-              'objection_reasons': ['Confirm house number'],
-              'resubmission_count': 1,
-              'created_at': '2026-12-03T01:00:00',
-              'updated_at': '2026-12-03T01:05:00',
-              'submitted_by_user_id': 'u-1',
-              'raw_input': 'Food needed',
-              'description_original': 'Rashan khatam hai',
-              'description_en': 'Food needed',
-              'status_logs': <dynamic>[],
+              'pagination': {
+                'page': 1,
+                'limit': 20,
+                'total_records': 0,
+                'total_pages': 0,
+                'has_next': false,
+                'has_prev': false,
+              },
+              'unread_count': 0,
+              'data': <dynamic>[],
             });
-          }),
-        ),
+          }
+          if (options.method == 'PATCH' &&
+              options.uri.path.endsWith('/resubmit')) {
+            resubmitted = true;
+            capturedPatch = body;
+            return _json(200, {
+              'success': true,
+              'message': 'Resubmitted',
+              'application_id': 'app-1',
+              'ticket_id': 'RAAH-2026-500',
+              'workflow_status': 'AI_PROCESSING',
+              'is_duplicate': false,
+            });
+          }
+          return _json(200, {
+            'id': 'app-1',
+            'ticket_id': 'RAAH-2026-500',
+            'submission_source': 'USER_APP',
+            'workflow_status': resubmitted ? 'AI_PROCESSING' : 'OBJECTION_RAISED',
+            'applicant_name': 'Fatima Zahra',
+            'phone': '+923009988771',
+            'location_normalized': 'Sector 4, North Karachi',
+            'crisis_type': 'food',
+            'family_size': 5,
+            'income_monthly': 0,
+            'objection_source': 'AI',
+            'objection_reasons': ['Confirm house number'],
+            'resubmission_count': 1,
+            'created_at': '2026-12-03T01:00:00',
+            'updated_at': '2026-12-03T01:05:00',
+            'submitted_by_user_id': 'u-1',
+            'raw_input': 'Food needed',
+            'description_original': 'Rashan khatam hai',
+            'description_en': 'Food needed',
+            'status_logs': <dynamic>[],
+          });
+        }),
       );
+      final repo = ApplicantRepository(dio);
+      final notifRepo = NotificationsRepository(dio);
 
       final container = ProviderContainer(
         overrides: [
           tokenStorageProvider.overrideWithValue(storage),
           applicantRepositoryProvider.overrideWithValue(repo),
+          notificationsRepositoryProvider.overrideWithValue(notifRepo),
         ],
       );
       addTearDown(container.dispose);
@@ -131,15 +147,19 @@ void main() {
             refreshToken: 'ref',
           );
 
+      var navigated = false;
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
           child: Consumer(
             builder: (context, ref, _) {
               final router = ref.watch(appRouterProvider);
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                router.go(AppRoutes.applicantCaseResubmitPath('app-1'));
-              });
+              if (!navigated) {
+                navigated = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  router.go(AppRoutes.applicantCaseResubmitPath('app-1'));
+                });
+              }
               return MaterialApp.router(
                 theme: AppTheme.light,
                 routerConfig: router,
@@ -158,7 +178,9 @@ void main() {
         'Added House 14 Street 3',
       );
       await tester.tap(find.text('Resubmit application'));
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
       expect(resubmitted, isTrue);
       expect(capturedPatch?['clarification_note'], 'Added House 14 Street 3');

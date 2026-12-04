@@ -9,7 +9,8 @@ Base prefix: `/api/v1`
 - `POST /auth/logout` — Revoke refresh token + optionally deactivate `fcm_token`
 - `POST /notifications/devices` — Register/reassign FCM token for push notifications
 
-## 2. User App Flows (`APPLICANT`)
+## 2. User App & Public Flows (`APPLICANT`)
+- `POST /public/applications` — Unauthenticated public submission (IP rate-limited, auto-links or provisions guest `APPLICANT`)
 - `POST /applications` — Submit new application (`USER_APP` source) → queued for AI
 - `GET /applications/my` — List user's own applications (`workflow_status`, `objection_reasons`, `severity_level`, `assigned_volunteer_name`)
 - `GET /applications/{id}` — Full status timeline + objection details + assigned volunteer
@@ -26,6 +27,7 @@ Base prefix: `/api/v1`
 - `POST /reception/applications/{id}/reject` — Reject with reason → Push notification
 - `POST /reception/applications/{id}/complete` — Verify volunteer delivery & mark `COMPLETED` → Push notification to applicant
 - `POST /reception/applications/{id}/reopen-task` — Reopen `DELIVERY_SUBMITTED` back to `IN_PROGRESS` → Push notification to volunteer
+- `POST /reception/bulk-upload` — Bulk import `.csv` or `.xlsx` (max 5MB, 1000 rows) → queued for AI
 - `POST /volunteers` (optional `password` for login) / `POST /volunteers/{id}/account` / `GET /volunteers` / `PATCH /volunteers/{id}` / `DELETE /volunteers/{id}`
 - `GET /dashboard/summary` — Live SQL analytics
 - `POST /users/staff` (`ADMIN` only) — Create `RECEPTION` or `ADMIN` accounts
@@ -34,4 +36,5 @@ Base prefix: `/api/v1`
 - `GET /volunteer/tasks` — List tasks assigned to the logged-in volunteer (filterable by `status`)
 - `GET /volunteer/tasks/{dispatch_id}` — View assigned task details, location, action plan & instructions
 - `POST /volunteer/tasks/{dispatch_id}/start` — Mark task `IN_PROGRESS`
-- `POST /volunteer/tasks/{dispatch_id}/submit-completion` — Submit delivery note & optional `proof_url` → `DELIVERY_SUBMITTED` (awaits Reception verification)
+- `POST /volunteer/tasks/{dispatch_id}/upload-proof` — Upload delivery proof image (`image/jpeg|png|webp`, max 10MB) → returns `proof_url`
+- `POST /volunteer/tasks/{dispatch_id}/submit-completion` — Submit delivery note & optional `proof_url` → `DELIVERY_SUBMITTED` (awaits Reception verification + alerts Reception/Admin)

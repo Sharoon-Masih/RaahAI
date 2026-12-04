@@ -22,11 +22,13 @@ import 'widgets/application_form_widgets.dart';
 
 enum ApplyMode { freeText, structuredForm }
 
-/// Submit Application screen (`/applicant/apply`) supporting:
+/// Submit Application screen (`/applicant/apply` or public `/apply`) supporting:
 /// 1) "Describe in your own words" (English, Urdu, or Roman Urdu free text)
 /// 2) "Fill a form" (4-step flow: Who, Where, What you need, Review)
 class ApplicantApplyScreen extends ConsumerStatefulWidget {
-  const ApplicantApplyScreen({super.key});
+  const ApplicantApplyScreen({super.key, this.isPublicMode = false});
+
+  final bool isPublicMode;
 
   @override
   ConsumerState<ApplicantApplyScreen> createState() =>
@@ -106,7 +108,15 @@ class _ApplicantApplyScreenState extends ConsumerState<ApplicantApplyScreen> {
 
     if (_mode == ApplyMode.freeText) {
       if (!(_freeTextFormKey.currentState?.validate() ?? false)) return;
-      input = SubmitApplicationInput(rawInput: _rawInputController.text.trim());
+      input = SubmitApplicationInput(
+        rawInput: _rawInputController.text.trim(),
+        applicantName: widget.isPublicMode && _nameController.text.trim().isNotEmpty
+            ? _nameController.text.trim()
+            : null,
+        phone: widget.isPublicMode ? _phoneController.text.trim() : null,
+        locationText:
+            widget.isPublicMode ? _locationController.text.trim() : null,
+      );
     } else {
       if (_selectedCrisis == null) {
         setState(() {
@@ -130,13 +140,19 @@ class _ApplicantApplyScreenState extends ConsumerState<ApplicantApplyScreen> {
     setState(() => _isSubmitting = true);
 
     try {
-      final result =
-          await ref.read(applicantRepositoryProvider).submitApplication(input);
+      final repo = ref.read(applicantRepositoryProvider);
+      final result = widget.isPublicMode
+          ? await repo.submitPublicApplication(input)
+          : await repo.submitApplication(input);
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      unawaited(
-        ref.read(applicantHomeControllerProvider.notifier).load(showLoading: false),
-      );
+      if (!widget.isPublicMode) {
+        unawaited(
+          ref
+              .read(applicantHomeControllerProvider.notifier)
+              .load(showLoading: false),
+        );
+      }
       await _showSuccessConfirmation(result);
     } on AppException catch (e) {
       if (!mounted) return;
@@ -198,7 +214,9 @@ class _ApplicantApplyScreenState extends ConsumerState<ApplicantApplyScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Our AI is reviewing your request',
+              widget.isPublicMode && result.message.isNotEmpty
+                  ? result.message
+                  : 'Our AI is reviewing your request',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.textTheme.bodySmall?.color,
               ),
@@ -241,14 +259,31 @@ class _ApplicantApplyScreenState extends ConsumerState<ApplicantApplyScreen> {
           ],
         ),
         actions: [
-          AppButton(
-            label: 'Open case detail',
-            fullWidth: false,
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              context.go(AppRoutes.applicantCaseDetailPath(result.applicationId));
-            },
-          ),
+          if (widget.isPublicMode) ...[
+            TextButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.go(AppRoutes.login);
+              },
+              child: const Text('Done'),
+            ),
+            AppButton(
+              label: 'Register to track',
+              fullWidth: false,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.go(AppRoutes.register);
+              },
+            ),
+          ] else
+            AppButton(
+              label: 'Open case detail',
+              fullWidth: false,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.go(AppRoutes.applicantCaseDetailPath(result.applicationId));
+              },
+            ),
         ],
       ),
     );
@@ -263,6 +298,13 @@ class _ApplicantApplyScreenState extends ConsumerState<ApplicantApplyScreen> {
       textDirection: _isUrdu ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
+          leading: widget.isPublicMode
+              ? IconButton(
+                  tooltip: 'Back to login',
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => context.go(AppRoutes.login),
+                )
+              : null,
           title: Text(
             _isUrdu ? 'مدد کی درخواست' : 'Apply for Assistance',
             style: _isUrdu
@@ -377,6 +419,39 @@ class _ApplicantApplyScreenState extends ConsumerState<ApplicantApplyScreen> {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
+            if (widget.isPublicMode) ...[
+              AppTextField(
+                controller: _nameController,
+                label: 'Full name (optional)',
+                hintText: 'e.g. Fatima Zahra',
+                prefixIcon: Icons.person_outline_rounded,
+                enabled: !_isSubmitting,
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: _phoneController,
+                label: 'Contact phone',
+                hintText: 'e.g. 03001234567 or +923001234567',
+                prefixIcon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+                enabled: !_isSubmitting,
+                validator: (v) => (v == null || v.trim().length < 7)
+                    ? 'Enter a valid phone number.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                controller: _locationController,
+                label: 'Area & city',
+                hintText: 'e.g. Orangi Town, Karachi',
+                prefixIcon: Icons.location_on_outlined,
+                enabled: !_isSubmitting,
+                validator: (v) => (v == null || v.trim().length < 2)
+                    ? 'Please enter your area and city.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+            ],
             AppTextField(
               controller: _rawInputController,
               label: 'Your situation',

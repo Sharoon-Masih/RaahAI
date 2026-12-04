@@ -38,5 +38,6 @@ config.bat
 Thumbs.db
 desktop.ini
 
-# Smoke test reports
+# Smoke test reports & local uploads
 reports/
+backend/uploads/

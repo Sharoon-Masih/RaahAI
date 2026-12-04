@@ -39,3 +39,23 @@ class CompleteApplicationRequest(BaseModel):
 
 class ReopenTaskRequest(BaseModel):
     reason: str = Field(..., min_length=3, max_length=2000)
+
+
+class BulkUploadTicketItem(BaseModel):
+    row: int
+    application_id: uuid.UUID
+    ticket_id: str
+    applicant_name: Optional[str] = None
+
+
+class BulkUploadErrorItem(BaseModel):
+    row: int
+    reason: str
+
+
+class BulkUploadResponse(BaseModel):
+    total_rows: int
+    imported_count: int
+    failed_count: int
+    created_tickets: list[BulkUploadTicketItem]
+    errors: list[BulkUploadErrorItem]

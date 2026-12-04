@@ -19,6 +19,8 @@ class CrisisType(str, Enum):
     EDUCATION = "education"
     EMERGENCY_CASH = "emergency_cash"
     FLOOD_RELIEF = "flood_relief"
+    SHELTER = "shelter"
+    OTHER = "other"
 
 
 class ValidationStatus(str, Enum):

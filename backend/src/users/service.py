@@ -80,6 +80,32 @@ async def create_user(
     role: UserRole,
     city: Optional[str] = None,
 ) -> User:
+    clean_phone = normalize_phone(phone)
+    # If an unverified guest applicant already exists for this phone, upgrade it on registration
+    if role == UserRole.APPLICANT and clean_phone:
+        guest = (
+            await db.execute(
+                select(User).where(
+                    User.phone == clean_phone,
+                    User.is_guest.is_(True),
+                    User.role == UserRole.APPLICANT,
+                )
+            )
+        ).scalar_one_or_none()
+        if guest is not None:
+            clean_email, _ = await ensure_unique_contact(
+                db, email, clean_phone, exclude_user_id=guest.id
+            )
+            guest.full_name = full_name.strip()
+            guest.email = clean_email
+            guest.password_hash = hash_password(password)
+            guest.city = city.strip() if city else guest.city
+            guest.is_guest = False
+            guest.is_active = True
+            await db.commit()
+            await db.refresh(guest)
+            return guest
+
     clean_email, clean_phone = await ensure_unique_contact(db, email, phone)
     user = User(
         full_name=full_name.strip(),
@@ -89,11 +115,45 @@ async def create_user(
         role=role,
         city=city.strip() if city else None,
         is_active=True,
+        is_guest=False,
     )
     db.add(user)
     await db.commit()
     await db.refresh(user)
     return user
+
+
+async def get_or_create_guest_applicant(
+    db: AsyncSession,
+    *,
+    full_name: Optional[str],
+    phone: str,
+    city: Optional[str] = None,
+) -> User:
+    """Return existing user for canonical phone, or create an unverified guest APPLICANT."""
+    import secrets
+
+    clean_phone = normalize_phone(phone)
+    if not clean_phone:
+        raise ConflictError("Valid Pakistani phone number is required.")
+
+    existing = await find_user_by_phone(db, clean_phone)
+    if existing:
+        return existing
+
+    guest = User(
+        full_name=(full_name or "Public Applicant").strip()[:120],
+        email=None,
+        phone=clean_phone,
+        password_hash=hash_password(secrets.token_urlsafe(24)),
+        role=UserRole.APPLICANT,
+        city=city.strip() if city else None,
+        is_active=True,
+        is_guest=True,
+    )
+    db.add(guest)
+    await db.flush()
+    return guest
 
 
 async def create_staff_user(db: AsyncSession, req: CreateStaffRequest) -> User:

@@ -143,6 +143,7 @@ class SubmitProofController extends StateNotifier<SubmitProofState> {
 
     try {
       final result = await _uploadService.uploadProofImage(
+        dispatchId: dispatchId,
         bytes: bytes,
         filename: filename,
         onProgress: (progress) {

@@ -254,5 +254,37 @@ void main() {
       expect(summary.totalApplications, greaterThanOrEqualTo(0));
       expect(adapter.requests.length, 7);
     });
+
+    test('ReceptionRepository.bulkUpload sends multipart CSV to /reception/bulk-upload',
+        () async {
+      final adapter = _StubAdapter((options) {
+        expect(options.method, 'POST');
+        expect(options.path, '/reception/bulk-upload');
+        return _jsonResponse({
+          'total_rows': 1,
+          'imported_count': 1,
+          'failed_count': 0,
+          'created_tickets': [
+            {
+              'row': 2,
+              'application_id': 'app-bulk-1',
+              'ticket_id': 'RAAH-20261204-001',
+              'applicant_name': 'Fatima Bibi',
+            },
+          ],
+          'errors': <dynamic>[],
+        });
+      });
+
+      final repo = ReceptionRepository(Dio()..httpClientAdapter = adapter);
+      final result = await repo.bulkUpload(
+        bytes: Uint8List.fromList(utf8.encode('phone,location,description\n03001112233,Karachi,Food aid')),
+        filename: 'import.csv',
+      );
+
+      expect(result.totalRows, 1);
+      expect(result.importedCount, 1);
+      expect(result.createdTickets.first.ticketId, 'RAAH-20261204-001');
+    });
   });
 }

@@ -1,6 +1,7 @@
 # backend/src/users/schema.py
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 from typing import Optional
@@ -11,10 +12,25 @@ from backend.src.users.model import UserRole
 
 
 def normalize_phone(raw: Optional[str]) -> Optional[str]:
-    if raw is None:
+    """Normalize Pakistani mobile numbers to E.164 (+923xxxxxxxxx)."""
+    if not raw:
         return None
-    cleaned = raw.strip().replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
-    return cleaned or None
+    stripped = raw.strip()
+    if not stripped:
+        return None
+    digits = re.sub(r"\D", "", stripped)
+    if not digits:
+        return None
+    # 03001234567 (11 digits starting with 03) -> +923001234567
+    if len(digits) == 11 and digits.startswith("03"):
+        return "+92" + digits[1:]
+    # 00923001234567 -> +923001234567
+    if len(digits) == 14 and digits.startswith("00923"):
+        return "+" + digits[2:]
+    # 923001234567 (12 digits starting with 923) -> +923001234567
+    if len(digits) == 12 and digits.startswith("92"):
+        return "+" + digits
+    return "+" + digits if stripped.startswith("+") else digits
 
 
 class UserResponse(BaseModel):

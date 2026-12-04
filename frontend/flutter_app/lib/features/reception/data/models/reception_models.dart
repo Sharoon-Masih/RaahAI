@@ -309,6 +309,91 @@ class ReopenTaskInput {
   Map<String, dynamic> toJson() => {'reason': reason.trim()};
 }
 
+/// Created row summary inside [BulkUploadResult].
+class BulkUploadTicketItem {
+  const BulkUploadTicketItem({
+    required this.row,
+    required this.applicationId,
+    required this.ticketId,
+    this.applicantName,
+  });
+
+  final int row;
+  final String applicationId;
+  final String ticketId;
+  final String? applicantName;
+
+  factory BulkUploadTicketItem.fromJson(Map<String, dynamic> json) {
+    return BulkUploadTicketItem(
+      row: (json['row'] as num?)?.toInt() ?? 0,
+      applicationId: (json['application_id'] ?? '').toString(),
+      ticketId: (json['ticket_id'] ?? '').toString(),
+      applicantName: json['applicant_name']?.toString(),
+    );
+  }
+}
+
+/// Failed row entry inside [BulkUploadResult].
+class BulkUploadErrorItem {
+  const BulkUploadErrorItem({
+    required this.row,
+    required this.reason,
+  });
+
+  final int row;
+  final String reason;
+
+  factory BulkUploadErrorItem.fromJson(Map<String, dynamic> json) {
+    return BulkUploadErrorItem(
+      row: (json['row'] as num?)?.toInt() ?? 0,
+      reason: (json['reason'] ?? '').toString(),
+    );
+  }
+}
+
+/// Result payload from `POST /reception/bulk-upload`.
+class BulkUploadResult {
+  const BulkUploadResult({
+    required this.totalRows,
+    required this.importedCount,
+    required this.failedCount,
+    this.createdTickets = const [],
+    this.errors = const [],
+  });
+
+  final int totalRows;
+  final int importedCount;
+  final int failedCount;
+  final List<BulkUploadTicketItem> createdTickets;
+  final List<BulkUploadErrorItem> errors;
+
+  factory BulkUploadResult.fromJson(Map<String, dynamic> json) {
+    final rawTickets = json['created_tickets'];
+    final rawErrors = json['errors'];
+    return BulkUploadResult(
+      totalRows: (json['total_rows'] as num?)?.toInt() ?? 0,
+      importedCount: (json['imported_count'] as num?)?.toInt() ?? 0,
+      failedCount: (json['failed_count'] as num?)?.toInt() ?? 0,
+      createdTickets: rawTickets is List
+          ? rawTickets
+              .whereType<Map<dynamic, dynamic>>()
+              .map(
+                (e) => BulkUploadTicketItem.fromJson(e.cast<String, dynamic>()),
+              )
+              .toList(growable: false)
+          : const [],
+      errors: rawErrors is List
+          ? rawErrors
+              .whereType<Map<dynamic, dynamic>>()
+              .map(
+                (e) => BulkUploadErrorItem.fromJson(e.cast<String, dynamic>()),
+              )
+              .toList(growable: false)
+          : const [],
+    );
+  }
+}
+
 DateTime? _parseDate(dynamic value) {
   if (value == null) return null;
   return DateTime.tryParse(value.toString());

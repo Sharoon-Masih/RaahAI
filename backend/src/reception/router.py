@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.src.applications import service as app_service
@@ -22,6 +22,7 @@ from backend.src.reception import service
 from backend.src.reception.schema import (
     ApproveApplicationRequest,
     AssignVolunteerRequest,
+    BulkUploadResponse,
     CompleteApplicationRequest,
     RaiseObjectionRequest,
     RejectApplicationRequest,
@@ -30,6 +31,7 @@ from backend.src.reception.schema import (
 from backend.src.users.model import User, UserRole
 
 router = APIRouter(prefix="/reception/applications", tags=["Reception & Admin Review"])
+reception_root_router = APIRouter(prefix="/reception", tags=["Reception & Admin Review"])
 
 
 @router.get(
@@ -248,3 +250,16 @@ async def requeue_ai(
         application_id=application_id,
         reviewer=current_user,
     )
+
+
+@reception_root_router.post(
+    "/bulk-upload",
+    response_model=BulkUploadResponse,
+    summary="Reception/Admin: bulk import applications from CSV or XLSX spreadsheet",
+)
+async def bulk_upload(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles(UserRole.RECEPTION, UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+) -> BulkUploadResponse:
+    return await service.bulk_upload_applications(db, file=file, reviewer=current_user)

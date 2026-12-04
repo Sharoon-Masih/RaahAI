@@ -23,11 +23,12 @@ class ProofUploadResult {
 /// Service that uploads a volunteer's delivery proof photo and returns a `proof_url`
 /// string expected by `POST /volunteer/tasks/{dispatch_id}/submit-completion`.
 ///
-/// Supports Option A (`--dart-define=PROOF_UPLOAD_ENDPOINT=...`) multipart upload
-/// when configured, and falls back gracefully to Option C (paste URL / note-only)
-/// until a server file-upload endpoint is enabled.
+/// Uses `--dart-define=PROOF_UPLOAD_ENDPOINT=...` when provided, otherwise uploads
+/// directly to `POST /volunteer/tasks/{dispatch_id}/upload-proof` when [dispatchId]
+/// is supplied, falling back to manual URL entry only if no endpoint is available.
 abstract class ProofUploadService {
   Future<ProofUploadResult> uploadProofImage({
+    String? dispatchId,
     required Uint8List bytes,
     required String filename,
     required void Function(double progress) onProgress,
@@ -39,13 +40,28 @@ class DefaultProofUploadService implements ProofUploadService {
 
   final Dio _dio;
 
+  static DioMediaType _mediaTypeForFilename(String filename) {
+    final lower = filename.toLowerCase().trim();
+    if (lower.endsWith('.png')) return DioMediaType('image', 'png');
+    if (lower.endsWith('.webp')) return DioMediaType('image', 'webp');
+    return DioMediaType('image', 'jpeg');
+  }
+
   @override
   Future<ProofUploadResult> uploadProofImage({
+    String? dispatchId,
     required Uint8List bytes,
     required String filename,
     required void Function(double progress) onProgress,
   }) async {
-    if (!AppConfig.hasProofUploadEndpoint) {
+    final overrideEndpoint = AppConfig.proofUploadEndpoint.trim();
+    final endpoint = overrideEndpoint.isNotEmpty
+        ? overrideEndpoint
+        : (dispatchId != null && dispatchId.trim().isNotEmpty
+            ? '/volunteer/tasks/${dispatchId.trim()}/upload-proof'
+            : '');
+
+    if (endpoint.isEmpty) {
       onProgress(1.0);
       return const ProofUploadResult(
         requiresManualUrlFallback: true,
@@ -55,12 +71,17 @@ class DefaultProofUploadService implements ProofUploadService {
     }
 
     try {
+      final safeName = filename.trim().isEmpty ? 'proof.jpg' : filename.trim();
       final formData = FormData.fromMap(<String, dynamic>{
-        'file': MultipartFile.fromBytes(bytes, filename: filename),
+        'file': MultipartFile.fromBytes(
+          bytes,
+          filename: safeName,
+          contentType: _mediaTypeForFilename(safeName),
+        ),
       });
 
       final response = await _dio.post<Map<String, dynamic>>(
-        AppConfig.proofUploadEndpoint.trim(),
+        endpoint,
         data: formData,
         onSendProgress: (sent, total) {
           if (total > 0) {

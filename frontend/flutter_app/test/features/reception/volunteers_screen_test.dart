@@ -151,9 +151,12 @@ void main() {
 
       // Enter search with no matches
       await tester.enterText(find.byType(TextField), 'NonExistentNameXYZ');
-      // Wait for debounce timer (350ms)
+      // SearchBarField debounces 350ms, then VolunteersController debounces 350ms
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
       expect(find.text('No Volunteers Found'), findsOneWidget);
       expect(find.text('Reset Filters'), findsOneWidget);

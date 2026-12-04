@@ -114,7 +114,9 @@ enum CrisisType {
   medical,
   education,
   emergencyCash,
-  floodRelief;
+  floodRelief,
+  shelter,
+  other;
 
   static CrisisType? fromApi(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
@@ -129,6 +131,10 @@ enum CrisisType {
         return CrisisType.emergencyCash;
       case 'flood_relief':
         return CrisisType.floodRelief;
+      case 'shelter':
+        return CrisisType.shelter;
+      case 'other':
+        return CrisisType.other;
       default:
         return null;
     }
@@ -146,6 +152,10 @@ enum CrisisType {
         return 'emergency_cash';
       case CrisisType.floodRelief:
         return 'flood_relief';
+      case CrisisType.shelter:
+        return 'shelter';
+      case CrisisType.other:
+        return 'other';
     }
   }
 
@@ -161,6 +171,10 @@ enum CrisisType {
         return 'Emergency Cash';
       case CrisisType.floodRelief:
         return 'Flood Relief';
+      case CrisisType.shelter:
+        return 'Shelter';
+      case CrisisType.other:
+        return 'Other';
     }
   }
 }

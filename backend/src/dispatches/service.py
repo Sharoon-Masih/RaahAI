@@ -9,10 +9,19 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from fastapi import UploadFile
+
 from backend.src.applications.model import Application, ApplicationStatusLog, WorkflowStatus
 from backend.src.common.exceptions import AppError, ForbiddenError, NotFoundError
+from backend.src.common.storage import save_proof_image
 from backend.src.dispatches.model import Dispatch, DispatchRecordStatus
-from backend.src.dispatches.schema import SubmitCompletionRequest, VolunteerTaskResponse
+from backend.src.dispatches.schema import (
+    ProofUploadResponse,
+    SubmitCompletionRequest,
+    VolunteerTaskResponse,
+)
+from backend.src.notifications import service as notification_service
+from backend.src.notifications.model import NotificationEvent
 from backend.src.users.model import User
 from backend.src.volunteers.service import get_volunteer_by_user_id
 
@@ -180,5 +189,47 @@ async def submit_task_completion(
     )
     await db.commit()
 
+    volunteer = await get_volunteer_by_user_id(db, volunteer_user.id)
+    await notification_service.notify_staff_roles(
+        db,
+        application_id=app.id,
+        ticket_id=app.ticket_id,
+        event_type=NotificationEvent.DELIVERY_SUBMITTED,
+        title=f"Delivery Proof Submitted: {app.ticket_id}",
+        body=f"Volunteer {volunteer.full_name} submitted delivery proof for ticket {app.ticket_id}. Please review and verify.",
+        extra_data={
+            "dispatch_id": str(dispatch.id),
+            "volunteer_name": volunteer.full_name,
+            "workflow_status": WorkflowStatus.DELIVERY_SUBMITTED.value,
+        },
+    )
+
     refreshed = await _load_owned_dispatch(db, dispatch_id=dispatch_id, volunteer_user=volunteer_user)
     return _to_task_response(refreshed)
+
+
+async def upload_task_proof(
+    db: AsyncSession,
+    *,
+    dispatch_id: uuid.UUID,
+    file: UploadFile,
+    volunteer_user: User,
+    base_url: str,
+) -> ProofUploadResponse:
+    dispatch = await _load_owned_dispatch(db, dispatch_id=dispatch_id, volunteer_user=volunteer_user)
+    if dispatch.status not in (
+        DispatchRecordStatus.ASSIGNED,
+        DispatchRecordStatus.IN_PROGRESS,
+        DispatchRecordStatus.DELIVERY_SUBMITTED,
+    ):
+        raise AppError(
+            f"Proof cannot be uploaded for a task in '{dispatch.status.value}' state."
+        )
+
+    stored = await save_proof_image(file, dispatch_id=dispatch.id, base_url=base_url)
+    return ProofUploadResponse(
+        proof_url=stored.proof_url,
+        filename=stored.filename,
+        content_type=stored.content_type,
+        size_bytes=stored.size_bytes,
+    )

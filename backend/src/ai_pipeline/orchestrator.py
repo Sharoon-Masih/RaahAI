@@ -335,7 +335,10 @@ async def run_orchestrator_for_application(db: AsyncSession, application_id: uui
                 event_type=NotificationEvent.OBJECTION_RAISED,
                 title=f"Action Required: {app.ticket_id}",
                 body=f"Please update your application: {'; '.join(reasons[:2])}",
-                extra_data={"workflow_status": WorkflowStatus.OBJECTION_RAISED.value},
+                extra_data={
+                    "workflow_status": WorkflowStatus.OBJECTION_RAISED.value,
+                    "objection_reasons": "; ".join(reasons[:3]),
+                },
             )
         elif intake_failed and app.resubmission_count >= settings.MAX_AI_RESUBMISSIONS:
             app.workflow_status = WorkflowStatus.AI_FAILED
@@ -349,6 +352,18 @@ async def run_orchestrator_for_application(db: AsyncSession, application_id: uui
                 )
             )
             await db.commit()
+            await notification_service.notify_staff_roles(
+                db,
+                application_id=app.id,
+                ticket_id=app.ticket_id,
+                event_type=NotificationEvent.AI_FAILED,
+                title=f"AI Assessment Failed: {app.ticket_id}",
+                body=f"Case {app.ticket_id} could not be processed by AI pipeline. Manual review required.",
+                extra_data={
+                    "workflow_status": WorkflowStatus.AI_FAILED.value,
+                    "error_message": "Intake failed after max resubmissions.",
+                },
+            )
         else:
             app.workflow_status = WorkflowStatus.PENDING_REVIEW
             app.objection_source = None
@@ -404,3 +419,16 @@ async def run_orchestrator_for_application(db: AsyncSession, application_id: uui
                 )
             )
         await db.commit()
+        if app is not None:
+            await notification_service.notify_staff_roles(
+                db,
+                application_id=app.id,
+                ticket_id=app.ticket_id,
+                event_type=NotificationEvent.AI_FAILED,
+                title=f"AI Assessment Failed: {app.ticket_id}",
+                body=f"Case {app.ticket_id} could not be processed by AI pipeline. Manual review required.",
+                extra_data={
+                    "workflow_status": WorkflowStatus.AI_FAILED.value,
+                    "error_message": str(exc)[:200],
+                },
+            )

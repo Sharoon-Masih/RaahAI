@@ -17,6 +17,8 @@ import 'package:raahai/features/auth/application/session_controller.dart';
 import 'package:raahai/features/auth/data/auth_repository.dart';
 import 'package:raahai/features/auth/data/models/user_model.dart';
 import 'package:raahai/features/auth/presentation/login_screen.dart';
+import 'package:raahai/features/notifications/data/notifications_repository.dart';
+import 'package:raahai/features/volunteer/data/volunteer_tasks_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _LogoutStubAdapter implements HttpClientAdapter {
@@ -78,23 +80,41 @@ void main() {
       );
 
       Map<String, dynamic>? capturedLogoutBody;
-      final repo = AuthRepository(
-        createDioClient(
-          httpClientAdapter: _LogoutStubAdapter((options, body) async {
-            if (options.uri.path.endsWith('/auth/logout')) {
-              capturedLogoutBody = body;
-              return _json(200, {'success': true});
-            }
-            return _json(404, {'detail': 'Unexpected'});
-          }),
-        ),
+      final dio = createDioClient(
+        httpClientAdapter: _LogoutStubAdapter((options, body) async {
+          if (options.uri.path.endsWith('/auth/logout')) {
+            capturedLogoutBody = body;
+            return _json(200, {'success': true});
+          }
+          if (options.uri.path.endsWith('/notifications') ||
+              options.uri.path.endsWith('/volunteer/tasks')) {
+            return _json(200, {
+              'pagination': {
+                'page': 1,
+                'limit': 20,
+                'total_records': 0,
+                'total_pages': 0,
+                'has_next': false,
+                'has_prev': false,
+              },
+              'unread_count': 0,
+              'data': <dynamic>[],
+            });
+          }
+          return _json(404, {'detail': 'Unexpected'});
+        }),
       );
+      final repo = AuthRepository(dio);
+      final tasksRepo = VolunteerTasksRepository(dio);
+      final notifRepo = NotificationsRepository(dio);
 
       late WidgetRef capturedRef;
       final container = ProviderContainer(
         overrides: [
           tokenStorageProvider.overrideWithValue(storage),
           authRepositoryProvider.overrideWithValue(repo),
+          volunteerTasksRepositoryProvider.overrideWithValue(tasksRepo),
+          notificationsRepositoryProvider.overrideWithValue(notifRepo),
         ],
       );
       addTearDown(container.dispose);
@@ -123,14 +143,18 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
       // Verify user starts on volunteer home
       expect(GoRouter.of(tester.element(find.byType(Navigator).first)).routeInformationProvider.value.uri.path, AppRoutes.volunteerHome);
 
       // Perform logout
       await capturedRef.read(logoutControllerProvider.notifier).logout();
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
 
       // 1. API called with refresh_token and fcm_token
       expect(capturedLogoutBody?['refresh_token'], 'ref-secret-1');
@@ -148,7 +172,9 @@ void main() {
       // 4. Landed on /login and cannot navigate back to protected routes
       expect(find.byType(LoginScreen), findsOneWidget);
       container.read(appRouterProvider).go(AppRoutes.volunteerHome);
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.byType(LoginScreen), findsOneWidget);
     });
 

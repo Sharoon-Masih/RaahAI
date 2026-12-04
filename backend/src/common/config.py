@@ -81,6 +81,12 @@ class Settings(BaseSettings):
     PUSH_MODE: str = "mock"
     FCM_CREDENTIALS_PATH: Optional[str] = None
 
+    # ── File Storage & Public Rate Limits ────────────────────
+    STORAGE_MODE: str = "local"
+    UPLOAD_DIR: str = str(_BACKEND_DIR / "uploads")
+    MAX_PROOF_UPLOAD_BYTES: int = 10 * 1024 * 1024
+    PUBLIC_SUBMIT_RATE_LIMIT_PER_HOUR: int = 10
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def _normalize_db_url(cls, v: str) -> str:

@@ -14,17 +14,21 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from backend.src.ai_pipeline.gemini_client import initialize_gemini
+from backend.src.applications.router import public_router as public_applications_router
 from backend.src.applications.router import router as applications_router
 from backend.src.auth.router import router as auth_router
 from backend.src.common.config import settings
 from backend.src.common.exceptions import register_exception_handlers
 from backend.src.common.jobs import ai_worker
+from backend.src.common.storage import ensure_upload_dirs
 from backend.src.dashboard.router import router as dashboard_router
 from backend.src.database.engine import check_database_health, engine, init_db_tables
 from backend.src.dispatches.router import router as volunteer_tasks_router
 from backend.src.notifications.router import router as notifications_router
+from backend.src.reception.router import reception_root_router
 from backend.src.reception.router import router as reception_router
 from backend.src.users.router import router as users_router
 from backend.src.volunteers.router import router as volunteers_router
@@ -62,6 +66,7 @@ async def lifespan(app: FastAPI):
         logger.info("Database connected", detail=db_msg)
 
     initialize_gemini()
+    ensure_upload_dirs()
     await ai_worker.start()
 
     yield
@@ -94,10 +99,15 @@ app.add_middleware(
 
 register_exception_handlers(app)
 
+ensure_upload_dirs()
+app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+
 app.include_router(auth_router, prefix=settings.API_PREFIX)
 app.include_router(users_router, prefix=settings.API_PREFIX)
 app.include_router(applications_router, prefix=settings.API_PREFIX)
+app.include_router(public_applications_router, prefix=settings.API_PREFIX)
 app.include_router(reception_router, prefix=settings.API_PREFIX)
+app.include_router(reception_root_router, prefix=settings.API_PREFIX)
 app.include_router(volunteers_router, prefix=settings.API_PREFIX)
 app.include_router(volunteer_tasks_router, prefix=settings.API_PREFIX)
 app.include_router(notifications_router, prefix=settings.API_PREFIX)

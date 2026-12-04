@@ -32,6 +32,7 @@ class User(Base, UUIDMixin, TimestampMixin):
     )
     city: Mapped[str | None] = mapped_column(String(80), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_guest: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # Relationships
     devices = relationship("UserDevice", back_populates="user", cascade="all, delete-orphan")

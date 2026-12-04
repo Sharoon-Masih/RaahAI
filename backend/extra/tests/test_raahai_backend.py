@@ -634,6 +634,7 @@ async def test_volunteer_option3_task_lifecycle_and_reception_verification(
         await client.get("/api/v1/notifications", headers={"Authorization": f"Bearer {vol_token}"})
     ).json()
     assert vol_notifs["data"][0]["event_type"] == "TASK_ASSIGNED_TO_VOLUNTEER"
+    assert vol_notifs["data"][0]["data"]["dispatch_id"] == app_res.json()["active_dispatch"]["id"]
 
     # Volunteer 1 lists assigned tasks
     tasks_res = await client.get("/api/v1/volunteer/tasks", headers={"Authorization": f"Bearer {vol_token}"})
@@ -687,6 +688,14 @@ async def test_volunteer_option3_task_lifecycle_and_reception_verification(
         await client.get("/api/v1/notifications", headers={"Authorization": f"Bearer {vol_token}"})
     ).json()
     assert vol_notifs_2["data"][0]["event_type"] == "TASK_REOPENED_FOR_VOLUNTEER"
+    assert vol_notifs_2["data"][0]["data"]["dispatch_id"] == dispatch_id
+    assert "blurry" in vol_notifs_2["data"][0]["data"]["reopen_reason"]
+
+    # Reception also received DELIVERY_SUBMITTED staff notification when volunteer submitted completion
+    rec_notifs = (
+        await client.get("/api/v1/notifications", headers={"Authorization": f"Bearer {rec_token}"})
+    ).json()
+    assert any(n["event_type"] == "DELIVERY_SUBMITTED" and n["data"].get("dispatch_id") == dispatch_id for n in rec_notifs["data"])
 
     # Volunteer resubmits delivery -> Reception verifies & marks COMPLETED
     resubmit_del = await client.post(
@@ -714,3 +723,162 @@ async def test_volunteer_option3_task_lifecycle_and_reception_verification(
         await client.get("/api/v1/notifications", headers={"Authorization": f"Bearer {user_token}"})
     ).json()
     assert user_notifs["data"][0]["event_type"] == "CASE_COMPLETED"
+
+
+async def test_phone_e164_crisis_types_proof_upload_public_submit_and_bulk_upload(
+    client: AsyncClient, test_session_factory, tmp_path, monkeypatch
+):
+    from backend.src.common.rate_limit import clear_rate_limits
+    from backend.src.users.schema import normalize_phone
+
+    clear_rate_limits()
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path / "uploads"))
+    monkeypatch.setattr(settings, "PUBLIC_SUBMIT_RATE_LIMIT_PER_HOUR", 2)
+
+    # 1. Phone E.164 normalization
+    assert normalize_phone("0300-1112233") == "+923001112233"
+    assert normalize_phone("923001112233") == "+923001112233"
+    assert normalize_phone("+92 300 111 2233") == "+923001112233"
+
+    # 2. Public submit provisions guest applicant, supports uppercase/new crisis types, and rate-limits
+    pub1 = await client.post(
+        "/api/v1/public/applications",
+        json={
+            "applicant_name": "Sultana Bibi",
+            "phone": "03123456789",
+            "location_text": "Karachi",
+            "crisis_type": "SHELTER",
+            "family_size": 5,
+            "description": "House roof collapsed after rain, need temporary tent.",
+        },
+    )
+    assert pub1.status_code == 201, pub1.text
+    pub_ticket = pub1.json()["ticket_id"]
+
+    # Upgrade guest account via normal /auth/register using same phone in +92 format -> keeps prior ticket!
+    reg_upgrade = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Sultana Bibi Verified",
+            "phone": "+923123456789",
+            "password": "UserPass123!",
+        },
+    )
+    assert reg_upgrade.status_code == 201, reg_upgrade.text
+    sultana_token = reg_upgrade.json()["access_token"]
+    my_apps = (
+        await client.get("/api/v1/applications/my", headers={"Authorization": f"Bearer {sultana_token}"})
+    ).json()
+    assert any(a["ticket_id"] == pub_ticket and a["crisis_type"] == "shelter" for a in my_apps["data"])
+
+    # Second public submit succeeds; third hits 429 rate limit
+    pub2 = await client.post(
+        "/api/v1/public/applications",
+        json={
+            "phone": "03123456788",
+            "location_text": "Lahore",
+            "crisis_type": "OTHER",
+            "description": "Widow pension paperwork help needed.",
+        },
+    )
+    assert pub2.status_code == 201
+    pub3 = await client.post(
+        "/api/v1/public/applications",
+        json={
+            "phone": "03123456787",
+            "location_text": "Lahore",
+            "description": "Another request.",
+        },
+    )
+    assert pub3.status_code == 429
+
+    # 3. Bulk CSV upload by Reception
+    await _seed_staff(test_session_factory, UserRole.RECEPTION, "rec6@raahai.org")
+    rec_token = (
+        await client.post("/api/v1/auth/login", json={"identifier": "rec6@raahai.org", "password": "StaffPass123!"})
+    ).json()["access_token"]
+
+    csv_content = (
+        "applicant_name,phone,location,crisis_type,description,family_size,income_monthly\n"
+        "Ali Raza,03004445566,Lahore,FOOD,Family needs rations urgently,4,0\n"
+        "Bad Row,123,Karachi,food,Invalid short phone,2,0\n"
+    ).encode("utf-8")
+    bulk_res = await client.post(
+        "/api/v1/reception/bulk-upload",
+        headers={"Authorization": f"Bearer {rec_token}"},
+        files={"file": ("cases.csv", csv_content, "text/csv")},
+    )
+    assert bulk_res.status_code == 200, bulk_res.text
+    bulk_data = bulk_res.json()
+    assert bulk_data["total_rows"] == 2
+    assert bulk_data["imported_count"] == 1
+    assert bulk_data["failed_count"] == 1
+
+    # 4. Volunteer Proof Image Upload
+    vol = (
+        await client.post(
+            "/api/v1/volunteers",
+            headers={"Authorization": f"Bearer {rec_token}"},
+            json={
+                "full_name": "Proof Tester",
+                "phone": "03219990001",
+                "city": "Lahore",
+                "password": "VolPass123!",
+            },
+        )
+    ).json()
+    vol_token = (
+        await client.post("/api/v1/auth/login", json={"identifier": "03219990001", "password": "VolPass123!"})
+    ).json()["access_token"]
+
+    while await jobs_module.ai_worker.process_one():
+        pass
+
+    target_app_id = bulk_data["created_tickets"][0]["application_id"]
+    app_res = await client.post(
+        f"/api/v1/reception/applications/{target_app_id}/approve",
+        headers={"Authorization": f"Bearer {rec_token}"},
+        json={"volunteer_id": vol["id"]},
+    )
+    dispatch_id = app_res.json()["active_dispatch"]["id"]
+
+    # Reject fake JPEG payload
+    bad_up = await client.post(
+        f"/api/v1/volunteer/tasks/{dispatch_id}/upload-proof",
+        headers={"Authorization": f"Bearer {vol_token}"},
+        files={"file": ("fake.jpg", b"not-a-real-jpeg", "image/jpeg")},
+    )
+    assert bad_up.status_code == 400
+
+    # Valid PNG magic bytes upload
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    ok_up = await client.post(
+        f"/api/v1/volunteer/tasks/{dispatch_id}/upload-proof",
+        headers={"Authorization": f"Bearer {vol_token}"},
+        files={"file": ("proof.png", png_bytes, "image/png")},
+    )
+    assert ok_up.status_code == 201, ok_up.text
+    up_json = ok_up.json()
+    assert "/uploads/proofs/" in up_json["proof_url"]
+    assert up_json["size_bytes"] == len(png_bytes)
+
+    # 5. AI_FAILED triggers staff notification
+    sub_fail = await client.post(
+        "/api/v1/applications",
+        headers={"Authorization": f"Bearer {sultana_token}"},
+        json={"raw_input": "Need help urgently in Karachi."},
+    )
+    fail_app_id = sub_fail.json()["application_id"]
+    with monkeypatch.context() as m:
+        async def crash_stage(*_a, **_k):
+            raise RuntimeError("Fatal orchestrator crash")
+        m.setattr("backend.src.ai_pipeline.orchestrator._run_stage_with_timeout", crash_stage)
+        assert await jobs_module.ai_worker.process_one() is True
+
+    rec_notifs = (
+        await client.get("/api/v1/notifications", headers={"Authorization": f"Bearer {rec_token}"})
+    ).json()
+    assert any(
+        n["event_type"] == "AI_FAILED" and n["data"].get("application_id") == fail_app_id
+        for n in rec_notifs["data"]
+    )

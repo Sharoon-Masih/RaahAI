@@ -61,6 +61,8 @@ class PushPayload {
 ///   -> `/applicant/cases/:id`
 /// - Volunteer events (`TASK_ASSIGNED_TO_VOLUNTEER`, `TASK_REOPENED_FOR_VOLUNTEER`)
 ///   -> `/volunteer/tasks/:dispatchId`
+/// - Staff/Reception events (`DELIVERY_SUBMITTED`, `AI_FAILED`)
+///   -> `/reception/cases/:id`
 /// - Fallback -> `/notifications`
 String resolvePushDeepLink(PushPayload payload) {
   switch (payload.eventType) {
@@ -80,6 +82,14 @@ String resolvePushDeepLink(PushPayload payload) {
       final dispatchId = payload.dispatchId;
       if (dispatchId != null && dispatchId.isNotEmpty) {
         return AppRoutes.volunteerTaskDetailPath(dispatchId);
+      }
+      return AppRoutes.notifications;
+
+    case 'DELIVERY_SUBMITTED':
+    case 'AI_FAILED':
+      final appId = payload.applicationId;
+      if (appId != null && appId.isNotEmpty) {
+        return AppRoutes.receptionCaseDetailPath(appId);
       }
       return AppRoutes.notifications;
 

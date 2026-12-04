@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.src.applications import service
@@ -12,15 +12,19 @@ from backend.src.applications.model import SubmissionSource, WorkflowStatus
 from backend.src.applications.schema import (
     ApplicationDetailResponse,
     ApplicationSummaryResponse,
+    PublicSubmitApplicationRequest,
+    PublicSubmitResponse,
     ResubmitApplicationRequest,
     SubmitApplicationRequest,
     SubmitApplicationResponse,
 )
 from backend.src.common.dependencies import get_current_user, get_db
 from backend.src.common.pagination import PaginatedResponse, build_pagination_meta
+from backend.src.common.rate_limit import enforce_public_submit_rate_limit
 from backend.src.users.model import User
 
 router = APIRouter(prefix="/applications", tags=["User Applications"])
+public_router = APIRouter(prefix="/public/applications", tags=["Public Intake"])
 
 
 @router.post(
@@ -104,3 +108,18 @@ async def resubmit_my_application(
         actor=current_user,
         is_reception=False,
     )
+
+
+@public_router.post(
+    "",
+    response_model=PublicSubmitResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Public Intake: submit application without login (rate-limited by IP)",
+)
+async def submit_public_application(
+    req: PublicSubmitApplicationRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> PublicSubmitResponse:
+    enforce_public_submit_rate_limit(request)
+    return await service.submit_public_application(db, req=req)

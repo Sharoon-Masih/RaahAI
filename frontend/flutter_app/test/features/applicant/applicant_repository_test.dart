@@ -176,6 +176,10 @@ void main() {
           httpClientAdapter: _ApplicantStubAdapter((options, _) async {
             calls.add('${options.method} ${options.uri.path}');
             if (options.method == 'POST' &&
+                options.uri.path.endsWith('/public/applications')) {
+              return _json(201, submitSample);
+            }
+            if (options.method == 'POST' &&
                 options.uri.path.endsWith('/applications')) {
               return _json(201, submitSample);
             }
@@ -204,6 +208,16 @@ void main() {
       await repo.submitApplication(
         const SubmitApplicationInput(rawInput: 'Urgent food ration needed'),
       );
+      await repo.submitPublicApplication(
+        const SubmitApplicationInput(
+          phone: '03001234567',
+          locationText: 'Karachi',
+          crisisType: CrisisType.shelter,
+          rawInput: 'Urgent shelter support needed.',
+        ),
+      );
+      expect(CrisisType.fromApi('shelter'), CrisisType.shelter);
+      expect(CrisisType.fromApi('other'), CrisisType.other);
       await repo.listMyApplications(
         workflowStatus: WorkflowStatus.objectionRaised,
         crisisType: CrisisType.food,
@@ -218,6 +232,7 @@ void main() {
       expect(res.workflowStatus, WorkflowStatus.aiProcessing);
       expect(calls, [
         'POST /api/v1/applications',
+        'POST /api/v1/public/applications',
         'GET /api/v1/applications/my',
         'GET /api/v1/applications/app-1',
         'PATCH /api/v1/applications/app-1/resubmit',

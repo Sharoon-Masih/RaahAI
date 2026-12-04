@@ -47,6 +47,19 @@ void main() {
       });
     }
 
+    for (final eventType in [
+      'DELIVERY_SUBMITTED',
+      'AI_FAILED',
+    ]) {
+      test('$eventType opens /reception/cases/:id', () {
+        final payload = PushPayload.fromData({
+          'event_type': eventType,
+          'application_id': 'app-uuid-77',
+        });
+        expect(resolvePushDeepLink(payload), '/reception/cases/app-uuid-77');
+      });
+    }
+
     test('Unknown event falls back to /notifications', () {
       final payload = PushPayload.fromData(const {'event_type': 'OTHER'});
       expect(resolvePushDeepLink(payload), AppRoutes.notifications);

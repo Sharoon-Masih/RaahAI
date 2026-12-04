@@ -504,16 +504,31 @@
           <div style="font-size: 14px; color: var(--text-muted); font-weight: 500;">Tell us your situation</div>
         </div>
 
-        <!-- Textarea Input Form -->
+        <!-- Required Contact & Details Inputs -->
         <div class="input-group">
           <div class="textarea-label">
-            <span>Problem Description / تفصیلات</span>
+            <span>Full Name (Optional) / پورا نام</span>
+          </div>
+          <input id="name-input" type="text" maxlength="120" placeholder="e.g. Fatima Zahra / فاطمہ زہرا" style="width:100%; padding:12px 14px; border:1px solid var(--border-color); border-radius:12px; font-family:var(--font-english); font-size:15px; margin-bottom:12px;" />
+
+          <div class="textarea-label">
+            <span>Phone Number * / فون نمبر</span>
+          </div>
+          <input id="phone-input" type="tel" maxlength="20" placeholder="e.g. 03001234567 or +923001234567" oninput="handleInput()" style="width:100%; padding:12px 14px; border:1px solid var(--border-color); border-radius:12px; font-family:var(--font-english); font-size:15px; margin-bottom:12px;" />
+
+          <div class="textarea-label">
+            <span>Area &amp; City * / علاقہ اور شہر</span>
+          </div>
+          <input id="location-input" type="text" maxlength="255" placeholder="e.g. Orangi Town, Karachi" oninput="handleInput()" style="width:100%; padding:12px 14px; border:1px solid var(--border-color); border-radius:12px; font-family:var(--font-english); font-size:15px; margin-bottom:14px;" />
+
+          <div class="textarea-label">
+            <span>Problem Description * / تفصیلات</span>
             <span style="color: var(--color-accent); font-weight: bold;">Roman Urdu / Urdu / English</span>
           </div>
           
           <textarea id="msg-input" 
                     maxlength="2000" 
-                    placeholder="Apna naam, location, masla, aur family ka haal likhen...&#10;اپنا نام، پتا، مسئلہ اور خاندان کا حال لکھیں..." 
+                    placeholder="Apna masla, aur family ka haal likhen...&#10;اپنا مسئلہ اور خاندان کا حال لکھیں..." 
                     oninput="handleInput()"></textarea>
           
           <div class="counter-container">
@@ -680,33 +695,18 @@
       : 'https://raah-ai-backend.onrender.com';
     let stageInterval = null;
 
-    // Check NGO ID as soon as page loads
-    window.addEventListener('DOMContentLoaded', () => {
-      const ngoId = getQueryParamsNgoId();
-      if (!ngoId) {
-        showGlobalError('Yeh link galat hai. Apni NGO sy dobara link maangein.<br><span class="urdu-right" style="font-size: 14px; display: block; margin-top: 6px;">یہ لنک غلط ہے۔ اپنے ادارے سے نیا لنک طلب کریں۔</span>', 'Configuration Error / لنک کی خرابی');
-        // Hide form contents entirely
-        document.getElementById('msg-input').disabled = true;
-        document.getElementById('submit-btn').disabled = true;
-      }
-    });
-
-    // Extract Query Param
-    function getQueryParamsNgoId() {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('ngo_id');
-    }
-
     // Input characters and validation handler
     function handleInput() {
       const textarea = document.getElementById('msg-input');
+      const phone = document.getElementById('phone-input').value.trim();
+      const locationText = document.getElementById('location-input').value.trim();
       const counter = document.getElementById('char-counter');
       const btn = document.getElementById('submit-btn');
       
       const length = textarea.value.trim().length;
       counter.innerText = length;
 
-      if (length >= 20) {
+      if (length >= 15 && phone.length >= 7 && locationText.length >= 2) {
         btn.removeAttribute('disabled');
       } else {
         btn.setAttribute('disabled', 'true');
@@ -791,15 +791,21 @@
     // Submit request method
     async function submitCase() {
       const text = document.getElementById('msg-input').value.trim();
-      const ngoId = getQueryParamsNgoId();
+      const name = document.getElementById('name-input').value.trim();
+      const phone = document.getElementById('phone-input').value.trim();
+      const locationText = document.getElementById('location-input').value.trim();
 
       // Client-side validations
-      if (!text || text.length < 20) {
-        showGlobalError('Kuch likhein phir submit karein (kam az kam 20 characters).<br><span class="urdu-right" style="font-size: 14px; display: block; margin-top: 6px;">درخواست میں کم از کم 20 الفاظ لکھیں۔</span>', 'Input Validation / غلطی');
+      if (!phone || phone.length < 7) {
+        showGlobalError('Sahi phone number darj karein.<br><span class="urdu-right" style="font-size: 14px; display: block; margin-top: 6px;">درست فون نمبر درج کریں۔</span>', 'Input Validation / غلطی');
         return;
       }
-      if (!ngoId) {
-        showGlobalError('Yeh link galat hai. Apni NGO sy dobara link maangein.<br><span class="urdu-right" style="font-size: 14px; display: block; margin-top: 6px;">یہ لنک غلط ہے۔ اپنے ادارے سے نیا لنک طلب کریں۔</span>', 'Configuration Error / لنک کی خرابی');
+      if (!locationText || locationText.length < 2) {
+        showGlobalError('Apna ilaqa aur shehar likhein.<br><span class="urdu-right" style="font-size: 14px; display: block; margin-top: 6px;">اپنا علاقہ اور شہر لکھیں۔</span>', 'Input Validation / غلطی');
+        return;
+      }
+      if (!text || text.length < 15) {
+        showGlobalError('Kuch likhein phir submit karein (kam az kam 15 characters).<br><span class="urdu-right" style="font-size: 14px; display: block; margin-top: 6px;">درخواست میں کم از کم 15 حروف لکھیں۔</span>', 'Input Validation / غلطی');
         return;
       }
 
@@ -808,24 +814,31 @@
       startStageTimer();
 
       try {
-        const response = await fetch(`${BASE_URL}/api/v1/submit/raw`, {
+        const payload = {
+          phone: phone,
+          location_text: locationText,
+          raw_input: text
+        };
+        if (name) {
+          payload.applicant_name = name;
+        }
+
+        const response = await fetch(`${BASE_URL}/api/v1/public/applications`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            raw_input: text,
-            submission_source: 'web_form',
-            assigned_ngo_id: ngoId
-          }),
-          signal: AbortSignal.timeout(65000) // 65 seconds execution boundary
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(65000)
         });
 
         stopStageTimer();
         document.getElementById('loading-overlay').style.display = 'none';
 
         if (!response.ok) {
-          showGlobalError('Server error. Dobara try karein.<br><span class="urdu-right" style="font-size: 14px; display: block; margin-top: 6px;">سرور میں کوئی خرابی پیش آئی ہے۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔</span>', 'Server Error / سرور کی خرابی');
+          const errData = await response.json().catch(() => ({}));
+          const detail = errData.detail || 'Server error. Dobara try karein.';
+          showGlobalError(`${detail}<br><span class="urdu-right" style="font-size: 14px; display: block; margin-top: 6px;">براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔</span>`, 'Server Error / سرور کی خرابی');
           return;
         }
 
@@ -836,14 +849,8 @@
           return;
         }
 
-        // Soft warning filters (Either verification flags INVALID, or dispatch fails)
-        if (data.validation_status === 'INVALID' || data.dispatch_status === 'FAILED') {
-          showWarningView(data.ticket_id || 'TKT-PENDING');
-          return;
-        }
-
-        // Complete pipeline success
-        showSuccessView(data.ticket_id || 'TKT-PENDING');
+        // Complete public intake queued
+        showSuccessView(data.ticket_id || 'RAAH-PENDING');
 
       } catch (err) {
         stopStageTimer();
@@ -879,22 +886,16 @@
       
       document.getElementById('error-heading').innerHTML = heading;
       document.getElementById('error-message-text').innerHTML = msg;
-      
-      // If we are missing NGO id, hide the retry redirect trigger
-      const ngoId = getQueryParamsNgoId();
-      const retryBtn = document.getElementById('retry-btn');
-      if (!ngoId) {
-        retryBtn.style.display = 'none';
-      } else {
-        retryBtn.style.display = 'inline-flex';
-      }
-
+      document.getElementById('retry-btn').style.display = 'inline-flex';
       document.getElementById('error-state').style.display = 'block';
     }
 
     // Reset Form View back to State 1
     function resetForm() {
       // Clear inputs
+      document.getElementById('name-input').value = '';
+      document.getElementById('phone-input').value = '';
+      document.getElementById('location-input').value = '';
       document.getElementById('msg-input').value = '';
       document.getElementById('char-counter').innerText = '0';
       document.getElementById('submit-btn').setAttribute('disabled', 'true');

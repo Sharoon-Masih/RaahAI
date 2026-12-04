@@ -20,6 +20,8 @@ from backend.src.applications.model import (
 from backend.src.applications.schema import (
     ApplicationDetailResponse,
     ApplicationSummaryResponse,
+    PublicSubmitApplicationRequest,
+    PublicSubmitResponse,
     ResubmitApplicationRequest,
     StatusLogResponse,
     SubmitApplicationRequest,
@@ -31,7 +33,7 @@ from backend.src.dispatches.model import Dispatch, DispatchRecordStatus
 from backend.src.dispatches.schema import DispatchResponse
 from backend.src.users.model import User
 from backend.src.users.schema import normalize_phone
-from backend.src.users.service import find_user_by_phone
+from backend.src.users.service import find_user_by_phone, get_or_create_guest_applicant
 from backend.src.volunteers.schema import VolunteerResponse
 
 
@@ -260,6 +262,42 @@ async def submit_application(
         ticket_id=app.ticket_id,
         workflow_status=app.workflow_status,
         is_duplicate=False,
+    )
+
+
+async def submit_public_application(
+    db: AsyncSession,
+    *,
+    req: PublicSubmitApplicationRequest,
+) -> PublicSubmitResponse:
+    guest_or_existing = await get_or_create_guest_applicant(
+        db,
+        full_name=req.applicant_name,
+        phone=req.phone,
+        city=req.location_text,
+    )
+    submit_req = SubmitApplicationRequest(
+        raw_input=req.raw_input,
+        applicant_name=req.applicant_name,
+        phone=req.phone,
+        location_text=req.location_text,
+        crisis_type=req.crisis_type,
+        family_size=req.family_size,
+        income_monthly=req.income_monthly,
+        description=req.description,
+    )
+    res = await submit_application(
+        db,
+        req=submit_req,
+        submitted_by=guest_or_existing,
+        source=SubmissionSource.USER_APP,
+    )
+    return PublicSubmitResponse(
+        success=True,
+        application_id=res.application_id,
+        ticket_id=res.ticket_id,
+        workflow_status=res.workflow_status,
+        message=f"Aap ki darkhwast darj kar li gayi hai. Ticket ID mehfooz rakhein: {res.ticket_id}",
     )
 
 
