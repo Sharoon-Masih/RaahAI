@@ -175,6 +175,9 @@ parent probably exists there.
 - `reception_repositories_test`: ticket ids now come from the sample JSON instead of being hardcoded.
 - `theme_test`: two plain `test()` converted to `testWidgets` (Google Fonts network fetch fails async in plain tests).
 - `notifications_controller_test`: waits 300 ms instead of 20 ms.
+- `router_test`: rewritten. The old version expected placeholder pages that show their own route path, which no longer exist.
+  It now checks that every route in the table is registered (`router.configuration.findMatch(...)`) and that the 404 page and
+  "Go Home" work, using bounded pumps because the splash screen animates forever. Passes (14 tests).
 - Login tests for staff roles pump bounded frames, because the dashboard's 30-second refresh timer prevents `pumpAndSettle`.
 
 ---
@@ -185,15 +188,15 @@ parent probably exists there.
 
 Per-file results from the last full sweep (before the final batch of fixes):
 
-- **Passing:** about 36 of 47 files. The last batch (case detail, queue, admin users, AI trace drawer,
-  submit proof, task detail, walk-in, theme, notifications controller) was verified individually
-  but not in a new full sweep.
+- **Passing:** about 37 of 47 files. The last batch (case detail, queue, admin users, AI trace drawer,
+  submit proof, task detail, walk-in, router) was verified individually but not in a new full sweep.
+  `theme_test` and `notifications_controller_test` were edited (see below) but **their re-run was not completed**,
+  so treat them as unverified.
 - **Still failing / not re-verified:**
 
 | File | State |
 |---|---|
-| `test/core/router/router_test.dart` | 14 failures; stale: assertions expect placeholder pages. Update them to check the real routes. |
-| `test/features/auth/logout_test.dart` | Hangs (timeout). Investigate `pumpAndSettle` on the signed-in shell. |
+| `test/features/auth/logout_test.dart` | **Hangs.** Cause found, fix not yet applied: the signed-in volunteer home keeps timers and HTTP requests alive, so `pumpAndSettle()` never returns. Replace both `await tester.pumpAndSettle();` calls in that file with a bounded loop: `for (var i = 0; i < 15; i++) { await tester.pump(const Duration(milliseconds: 100)); }`. Also stub the volunteer repositories, because these tests currently send real requests to `localhost:8000` when the backend is running. |
 | `test/features/reception/create_volunteer_screen_test.dart` | 2 failures: `ListTile` background warning, and a validation message not found |
 | `test/features/reception/volunteers_screen_test.dart` | 1 failure: empty-state text "No Volunteers Found" not found |
 | `test/features/applicant/applicant_apply_screen_test.dart` | 1 failure: `pumpAndSettle` timeout |
@@ -220,7 +223,8 @@ Per-file results from the last full sweep (before the final batch of fixes):
 
 ## 8. Suggested next steps (in order)
 
-1. Fix the six failing test files above, then re-run per-file and confirm all 47 pass.
+1. Fix the five failing test files above (`logout_test` fix is described in the table), then re-run per-file and confirm all 47 pass.
+   Tests that sign in as a staff or volunteer role should use bounded pumps instead of `pumpAndSettle`, and should stub their repositories.
 2. Run the end-to-end scenarios from the build plan (T9.1) against the live backend, recording results:
    S1 applicant submit → approve; S2 AI objection → resubmit; S3 approve with volunteer → start → submit → complete;
    S4 reopen delivery; S5 reject; S6 manual objection; S7 walk-in; S8 token refresh/logout; S9 admin create/deactivate user;

@@ -70,22 +70,10 @@ void main() {
     ];
 
     for (final tc in testCases) {
-      testWidgets('Route ${tc.path} renders placeholder for ${tc.role}',
-          (tester) async {
+      test('Route ${tc.path} is registered (${tc.role})', () {
         final router = createAppRouter(initialLocation: tc.path);
-        await tester.pumpWidget(
-          ProviderScope(
-            child: MaterialApp.router(
-              theme: AppTheme.light,
-              routerConfig: router,
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text(tc.screenName), findsWidgets);
-        expect(find.text(tc.path), findsOneWidget);
-        expect(find.text(tc.role), findsOneWidget);
+        final match = router.configuration.findMatch(Uri.parse(tc.path));
+        expect(match.isError, isFalse, reason: '${tc.path} must be a known route');
       });
     }
 
@@ -93,19 +81,23 @@ void main() {
         (tester) async {
       final router = createAppRouter(initialLocation: '/does/not/exist');
       await tester.pumpWidget(
-        MaterialApp.router(
-          theme: AppTheme.light,
-          routerConfig: router,
+        ProviderScope(
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(NotFoundPage), findsOneWidget);
       expect(find.text('404 — Page Not Found'), findsOneWidget);
       expect(find.text('Go Home'), findsOneWidget);
 
       await tester.tap(find.text('Go Home'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(SplashScreen), findsOneWidget);
     });
   });
