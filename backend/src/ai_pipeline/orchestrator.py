@@ -301,12 +301,33 @@ async def run_orchestrator_for_application(db: AsyncSession, application_id: uui
             and app.resubmission_count < settings.MAX_AI_RESUBMISSIONS
         )
 
+        # Re-read live workflow_status before transitioning: if Reception/Admin
+        # manually triaged or completed the case while AI was running, do not
+        # regress its workflow_status back to PENDING_REVIEW / OBJECTION_RAISED.
+        live_status = (
+            await db.execute(
+                select(Application.workflow_status).where(Application.id == app.id)
+            )
+        ).scalar_one_or_none()
+        if live_status not in (
+            WorkflowStatus.SUBMITTED,
+            WorkflowStatus.AI_PROCESSING,
+            WorkflowStatus.OBJECTION_RAISED,
+        ):
+            await db.commit()
+            logger.info(
+                "[Orchestrator] Skipped workflow transition for %s (already %s)",
+                app.ticket_id,
+                live_status.value if live_status else "unknown",
+            )
+            return
+
         if can_raise_ai_objection:
             reasons = list(case.validation_reasons or [])
             if intake_failed and not reasons:
                 reasons.append("We could not extract your details clearly. Please add your location, phone, and problem details.")
             if not app.crisis_type and not any("crisis" in r.lower() for r in reasons):
-                reasons.append("Please specify the type of help needed (food, medical, education, emergency_cash, or flood_relief).")
+                reasons.append("Please specify the type of help needed (food, medical, education, emergency_cash, flood_relief, shelter, or other).")
             if not reasons:
                 reasons.append("Additional information is required to review your application.")
 
@@ -407,7 +428,11 @@ async def run_orchestrator_for_application(db: AsyncSession, application_id: uui
             assessment.pipeline_stage = "orchestrator_error"
             assessment.stage_errors = [*(assessment.stage_errors or []), f"Fatal error: {exc}"]
             assessment.processed_at = datetime.now(timezone.utc)
-        if app:
+        if app and app.workflow_status in (
+            WorkflowStatus.SUBMITTED,
+            WorkflowStatus.AI_PROCESSING,
+            WorkflowStatus.OBJECTION_RAISED,
+        ):
             app.workflow_status = WorkflowStatus.AI_FAILED
             db.add(
                 ApplicationStatusLog(
@@ -419,7 +444,7 @@ async def run_orchestrator_for_application(db: AsyncSession, application_id: uui
                 )
             )
         await db.commit()
-        if app is not None:
+        if app is not None and app.workflow_status == WorkflowStatus.AI_FAILED:
             await notification_service.notify_staff_roles(
                 db,
                 application_id=app.id,

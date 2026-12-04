@@ -99,13 +99,19 @@ class AIWorker:
                 )
             ).scalar_one_or_none()
 
-            assessment.pipeline_status = PipelineStatus.RUNNING
-            assessment.pipeline_stage = "running"
-            if app is not None and app.workflow_status in (
+            if app is None or app.workflow_status not in (
                 WorkflowStatus.SUBMITTED,
+                WorkflowStatus.AI_PROCESSING,
                 WorkflowStatus.OBJECTION_RAISED,
             ):
-                app.workflow_status = WorkflowStatus.AI_PROCESSING
+                assessment.pipeline_status = PipelineStatus.COMPLETED
+                assessment.pipeline_stage = "skipped_manual_triage"
+                await db.commit()
+                return None
+
+            assessment.pipeline_status = PipelineStatus.RUNNING
+            assessment.pipeline_stage = "running"
+            app.workflow_status = WorkflowStatus.AI_PROCESSING
 
             await db.commit()
             return assessment.application_id
